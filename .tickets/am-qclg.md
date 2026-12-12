@@ -1,6 +1,6 @@
 ---
 id: am-qclg
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-12-12T22:48:11Z
