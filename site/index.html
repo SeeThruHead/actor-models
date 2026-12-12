@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multi-agent coordination: the prior art</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="index.html" aria-current="page">Overview</a>
+  <a href="map.html">Prior-art map</a>
+  <a href="reading.html">Reading list</a>
+  <a href="mapping.html">Problems and solutions</a>
+  <a href="path.html">Learning path</a>
+</nav>
+<main>
+<h1>Multi-agent coordination: the prior art</h1>
+<p>Running many AI agents together is a distributed-systems problem. Agents are long-lived, stateful, single-instance processes that send each other messages, crash, sit idle for days, act on someone's behalf and sometimes have to be stopped. Each of those has a long line of prior work behind it: actors, Erlang supervision, capabilities, consensus, sagas and durable workflows.</p>
+<p>These pages collect that work. They started from Katelyn Lesse's article <a href="https://x.com/katelyn_lesse/status/2114542280535318557">"The new set of problems for engineers to solve"</a> (October 2026), which lists the problems that systems of thousands of persistent agents run into, and from the problems that come up every day running a team of agents: keeping a PM or lead available, rooms, lost messages, steering and stopping.</p>
+
+<h2>The pages</h2>
+<ul>
+  <li><a href="map.html"><strong>Prior-art map</strong></a>: each line of work, when it appeared, and what it teaches for agents.</li>
+  <li><a href="reading.html"><strong>Reading list</strong></a>: the books and papers, why each matters, what to read first, and where to get it legally.</li>
+  <li><a href="mapping.html"><strong>Problems and solutions</strong></a>: every problem from Lesse's article, plus the daily ones, matched to the classic answer and its source.</li>
+  <li><a href="path.html"><strong>Learning path</strong></a>: the reading split into evenings, each with what it unlocks.</li>
+</ul>
+
+<h2>How this was made</h2>
+<p>Research notes, one per topic, each with its sources, are in the project repository (<code>notes/</code>). The pages are built from those notes. Lengths and dates are only given where they were checked.</p>
+<footer>actor-models research project, December 2026.</footer>
+</main>
+</body>
+</html>

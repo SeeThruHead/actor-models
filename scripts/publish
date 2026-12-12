@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+dest="$HOME/tmp/investigations/actor-models"
+mkdir -p "$dest"
+
+inline_css() {
+  awk -v cssfile="site/style.css" '
+    /<link rel="stylesheet" href="style.css">/ {
+      print "<style>"
+      while ((getline line < cssfile) > 0) print line
+      close(cssfile)
+      print "</style>"
+      next
+    }
+    { print }
+  ' "$1"
+}
+
+publish_page() {
+  inline_css "$1" > "$dest/$(basename "$1")"
+  echo "published $(basename "$1")"
+}
+
+export -f inline_css publish_page
+export dest
+find site -maxdepth 1 -name '*.html' -print0 | xargs -0 -n1 bash -c 'publish_page "$0"'
+echo "http://sthdev.chestnut-tegus.ts.net:8790/actor-models/"

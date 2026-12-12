@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+page="${1:-index.html}"
+height="${2:-2400}"
+scheme="${3:-light}"
+out="$HOME/tmp/investigations/actor-models-shots"
+mkdir -p "$out"
+name="${page%.html}-${scheme}.png"
+timeout 60 chromium --headless=new --disable-gpu --hide-scrollbars \
+  --blink-settings=preferredColorScheme=$([ "$scheme" = dark ] && echo 0 || echo 1) \
+  --window-size="390,$height" --force-device-scale-factor=1 \
+  --screenshot="$out/$name" \
+  "http://sthdev.chestnut-tegus.ts.net:8790/actor-models/$page" 2>/dev/null
+echo "$out/$name"
