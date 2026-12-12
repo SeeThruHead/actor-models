@@ -1,0 +1,1152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prior-art map for multi-agent coordination</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="index.html">Overview</a>
+  <a href="map.html" aria-current="page">Prior-art map</a>
+  <a href="reading.html">Reading list</a>
+  <a href="mapping.html">Problems and solutions</a>
+  <a href="path.html">Learning path</a>
+</nav>
+<main>
+<h1>Prior-art map for multi-agent coordination</h1>
+<p>This page lists the work that already answers most questions about running many agents together. It is grouped into lines of work, and each line is in year order. Every entry says what the work is, what it teaches for agents, and where to read it. Where the research notes say one line repeats or builds on another, the entry says so and links to it.</p>
+<p>The starting point was Katelyn Lesse's article <a href="https://x.com/katelyn_lesse/status/2114542280535318557">"The new set of problems for engineers to solve"</a> (25 October 2026). The <a href="mapping.html">problems and solutions page</a> goes the other way: from each problem to its classic answer.</p>
+
+<div class="box">
+<p><span class="label">How the lines connect.</span> The notes keep finding the same few ideas under new names:</p>
+<ul>
+<li>Agents are actors. Multi-agent systems research says so itself: Wooldridge and Jennings call an agent a natural development of Agha's actors (<a href="#wooldridge-jennings">1995</a>).</li>
+<li>Erlang made actors survive crashes. Orleans made them <a href="#orleans-2014">virtual</a>, always there and loaded only when needed. <a href="#autogen">AutoGen Core</a> is Orleans again, and <a href="#agent-substrate">Agent Substrate</a> is virtual actors at the infrastructure level.</li>
+<li><a href="#a2a">A2A</a> is <a href="#fipa">FIPA</a> again: the Agent Card is a directory entry and its task states are the FIPA Request protocol plus the <a href="#contract-net">contract net</a>.</li>
+<li>Lesse's <a href="#lesse-secure">"split the brain from the hands"</a> is the <a href="#dennis-van-horn">capability</a> pattern, and her kill switch outside the sandbox is the <a href="#armstrong-thesis">Erlang supervisor</a>. <a href="#mcp">MCP</a>'s authorization rules are a defence against the <a href="#confused-deputy">confused deputy</a>.</li>
+<li>Durable workflows are <a href="#sagas">sagas</a>, <a href="#event-sourcing">event sourcing</a> and the <a href="#outbox">outbox</a> packaged as a runtime. <a href="#shem">Shem</a> is actors plus durable execution, with the outbox built into each turn.</li>
+</ul>
+</div>
+
+<h2 id="contents">Contents</h2>
+<ul class="toc">
+<li><a href="#actors">The actor model (1973 onward)</a></li>
+<li><a href="#erlang">Erlang/OTP</a></li>
+<li><a href="#virtual">Virtual actors and actor runtimes</a></li>
+<li><a href="#caps">Capabilities (1966 to 2026)</a></li>
+<li><a href="#consensus">Time and consensus</a></li>
+<li><a href="#calculi">Process calculi and session types</a></li>
+<li><a href="#crdts">CRDTs and local-first</a></li>
+<li><a href="#sagas-es">Sagas, event sourcing, outbox</a></li>
+<li><a href="#durable">Durable workflows</a></li>
+<li><a href="#mas">Multi-agent systems research</a></li>
+<li><a href="#shem-line">Shem and live upgrades</a></li>
+<li><a href="#today">Today's frameworks and protocols</a></li>
+</ul>
+
+<section id="actors">
+<h2>The actor model (1973 onward)</h2>
+<p>The theory under everything else. An actor has an address, and when it gets a message it can send messages to addresses it knows, create actors, and choose how to handle its next message. That is close to a literal description of an LLM agent with a mailbox.</p>
+
+<div class="entry" id="hewitt-1973">
+<h3>A Universal Modular ACTOR Formalism for AI <span class="tag">1973</span></h3>
+<p class="meta">Hewitt, Bishop, Steiger, IJCAI 1973</p>
+<p>The founding paper: one kind of object, the actor, from which data, functions and processes are built, all by sending messages.</p>
+<p><span class="label">For agents:</span> it was written for AI, and calls an actor "an active agent which plays a role on cue". Describe a worker by the messages it accepts and what it promises in reply, and leave its model, prompt and tools to it.</p>
+<p class="meta">Source: <a href="https://www.ijcai.org/Proceedings/73/Papers/027B.pdf">IJCAI 1973 PDF</a></p>
+</div>
+
+<div class="entry" id="greif">
+<h3>Greif, Semantics of Communicating Parallel Processes <span class="tag">1975</span></h3>
+<p class="meta">Irene Greif, MIT PhD thesis</p>
+<p>The first abstract model of actors in terms of events and their causal order.</p>
+<p><span class="label">For agents:</span> describe an agent system by its history of events, not by a global state. This is the root of treating agent runs as event logs.</p>
+<p class="meta">Source: no free copy found; summarised in <a href="https://dspace.mit.edu/handle/1721.1/6935">Clinger's thesis</a></p>
+</div>
+
+<div class="entry" id="hewitt-1977">
+<h3>Viewing Control Structures as Patterns of Passing Messages <span class="tag">1977</span></h3>
+<p class="meta">Carl Hewitt, Artificial Intelligence journal (MIT AI Memo 410, 1976)</p>
+<p>Shows that recursion, iteration and coroutines are patterns of message passing.</p>
+<p><span class="label">For agents:</span> delegate-and-wait, fan-out-and-join and pipelines between agents are message patterns, not special machinery. The abstract already talks of "a society of communicating knowledge-based problem-solving experts".</p>
+<p class="meta">Source: <a href="https://dspace.mit.edu/entities/publication/34ba8366-9432-4238-b2fb-d7fa50124bf7">MIT DSpace</a></p>
+</div>
+
+<div class="entry" id="baker-hewitt">
+<h3>Laws for Communicating Parallel Processes <span class="tag">1977</span></h3>
+<p class="meta">Baker and Hewitt, MIT AI Lab working paper</p>
+<p>Models a computation as a partial order of events rather than a sequence of states.</p>
+<p><span class="label">For agents:</span> there is no single global order across agents. Two workers reporting "at the same time" are unordered unless one caused the other, and dashboards that pretend otherwise mislead. <a href="#lamport-1978">Lamport</a> turns this into clocks a year later.</p>
+<p class="meta">Source: <a href="https://dspace.mit.edu/handle/1721.1/41962">MIT DSpace</a></p>
+</div>
+
+<div class="entry" id="clinger">
+<h3>Foundations of Actor Semantics <span class="tag">1981</span></h3>
+<p class="meta">William Clinger, MIT PhD thesis</p>
+<p>Unifies the earlier actor work and gives it a mathematical semantics, with nondeterminism as the starting point.</p>
+<p><span class="label">For agents:</span> message arrival order from several agents cannot be assumed, and "eventually handled" is a different promise from "handled by a deadline". Steering and stop messages need the second, so they need timeouts.</p>
+<p class="meta">Source: <a href="https://dspace.mit.edu/handle/1721.1/6935">MIT DSpace</a></p>
+</div>
+
+<div class="entry" id="agha">
+<h3>Agha, Actors <span class="tag">1986</span></h3>
+<p class="meta">Gul Agha, MIT thesis 1985, MIT Press book 1986</p>
+<p>Gives the actor model a clean language and model with three primitives (send, create, become) and covers deadlock and composition.</p>
+<p><span class="label">For agents:</span> those three primitives are the minimum an agent runtime needs. A lead spawns workers at run time and hands out their addresses; two agents waiting on each other is a deadlock to detect.</p>
+<p class="meta">Source: <a href="https://dspace.mit.edu/handle/1721.1/6952">thesis on MIT DSpace</a>; <a href="https://mitpress.mit.edu/9780262511414/actors/">MIT Press</a></p>
+</div>
+
+<div class="entry" id="agha-1997">
+<h3>A Foundation for Actor Computation <span class="tag">1997</span></h3>
+<p class="meta">Agha, Mason, Smith, Talcott, Journal of Functional Programming</p>
+<p>An operational semantics for actors, with tools for proving two actor systems the same from the outside.</p>
+<p><span class="label">For agents:</span> two systems are interchangeable if no outside observer can tell them apart. That is the test for swapping one agent implementation for another behind the same address.</p>
+<p class="meta">Source: <a href="https://osl.cs.illinois.edu/media/papers/agha-1997-jfp-a_foundation_for_actor_computation.pdf">author PDF</a></p>
+</div>
+
+<div class="entry" id="hewitt-arxiv">
+<h3>Actor Model of Computation <span class="tag">2010 to 2015</span></h3>
+<p class="meta">Carl Hewitt, arXiv 1008.1459</p>
+<p>Hewitt's long survey: the history, the influences and the case for actors as the universal model.</p>
+<p><span class="label">For agents:</span> addresses are unforgeable, so who can steer or stop an agent is decided by who holds its address. That is the <a href="#caps">capability</a> idea. "Sponsorship" maps to budgets: whoever starts an agent pays for, and can cut off, its compute.</p>
+<p class="meta">Source: <a href="https://arxiv.org/abs/1008.1459">arXiv</a></p>
+</div>
+</section>
+
+<section id="erlang">
+<h2>Erlang/OTP</h2>
+<p>Erlang is the actor model built for telephone switches that must "run forever". OTP is its library of supervised, restartable processes. Crashed workers, stuck workers, stopping, restart limits and naming a role instead of a process are all solved here.</p>
+
+<div class="entry" id="armstrong-thesis">
+<h3>Armstrong, Making reliable distributed systems in the presence of software errors <span class="tag">2003</span></h3>
+<p class="meta">Joe Armstrong, PhD thesis, KTH Stockholm</p>
+<p>Why Erlang is built the way it is: isolated processes, asynchronous messages, "let it crash", and supervision hierarchies.</p>
+<p><span class="label">For agents:</span> a confused or looping worker should stop and be restarted clean by its supervisor, not patch itself mid-task. PM, lead and worker form a supervision tree. "The only way to know if a message has been correctly sent is to send a confirmation message back." Names are capabilities: an agent you can't name, you can't touch.</p>
+<p class="meta">Source: <a href="https://erlang.org/download/armstrong_thesis_2003.pdf">thesis PDF on erlang.org</a></p>
+</div>
+
+<div class="entry" id="history-erlang">
+<h3>A History of Erlang <span class="tag">2007</span></h3>
+<p class="meta">Joe Armstrong, HOPL III</p>
+<p>How Erlang grew out of Ericsson's lab: why processes, why no shared memory, why changing code while it runs.</p>
+<p><span class="label">For agents:</span> long-lived agent services face the same need to upgrade a prompt or tool while conversations are open. See <a href="#shem-line">live upgrades</a>.</p>
+<p class="meta">Source: <a href="https://dl.acm.org/doi/10.1145/1238844.1238850">ACM Digital Library</a></p>
+</div>
+
+<div class="entry" id="erlang-cacm">
+<h3>Armstrong, "Erlang" in Communications of the ACM <span class="tag">2010</span></h3>
+<p class="meta">Joe Armstrong, CACM</p>
+<p>A short overview of shared-nothing processes, the Erlang view of errors, OTP and distribution.</p>
+<p><span class="label">For agents:</span> the clearest short statement of the error model: let failing processes crash, and let other processes detect it and fix it. Links are "an error-propagation channel".</p>
+<p class="meta">Source: <a href="https://cacm.acm.org/research/erlang/">CACM</a></p>
+</div>
+
+<div class="entry" id="lyse">
+<h3>Learn You Some Erlang <span class="tag">online book</span></h3>
+<p class="meta">Fred Hebert, free online</p>
+<p>The best plain-English explanation of links, monitors, trapping exits, registered names and supervisors.</p>
+<p><span class="label">For agents:</span> a dashboard or PM watching a worker should monitor it; a worker that can't go on without its lead should link to it. A registered name lets "the lead" survive a restart of the agent filling that role.</p>
+<p class="meta">Source: <a href="https://learnyousomeerlang.com/errors-and-processes">Errors and Processes</a>; <a href="https://learnyousomeerlang.com/supervisors">Supervisors</a></p>
+</div>
+
+<div class="entry" id="otp">
+<h3>OTP Design Principles <span class="tag">docs</span></h3>
+<p class="meta">Erlang/OTP documentation</p>
+<p>The official guide to supervisors, gen_server, gen_statem, code loading and distribution.</p>
+<p><span class="label">For agents:</span> restart strategies (one_for_one, one_for_all, rest_for_one), restart types (a one-off task is temporary, a standing PM is permanent), and restart intensity as the crash-loop guard that stops an agent burning tokens. Shutdown is "ask, wait, then kill". gen_statem's postpone defers a steering message to a safe point.</p>
+<p class="meta">Source: <a href="https://github.com/erlang/otp/tree/master/system/doc/design_principles">OTP source docs</a></p>
+</div>
+
+<div class="entry" id="erlang-anger">
+<h3>Erlang in Anger <span class="tag">ebook</span></h3>
+<p class="meta">Fred Hebert, free</p>
+<p>Operating and debugging Erlang systems in production.</p>
+<p><span class="label">For agents:</span> agent fleets need the same habits: mailbox length per agent, who is slow, where messages pile up.</p>
+<p class="meta">Source: <a href="https://www.erlang-in-anger.com/">erlang-in-anger.com</a></p>
+</div>
+
+<div class="entry" id="elixir-gleam">
+<h3>Elixir and Gleam <span class="tag">BEAM languages</span></h3>
+<p class="meta">Languages on the Erlang VM that reuse OTP</p>
+<p>Elixir adds a Registry that names processes by any key; Gleam gives OTP actors typed messages.</p>
+<p><span class="label">For agents:</span> address "the agent for this ticket" by key, not by process id, and make the message protocol of an agent a type.</p>
+<p class="meta">Source: <a href="https://hexdocs.pm/elixir/supervisor-and-application.html">Elixir guide</a>; <a href="https://hexdocs.pm/gleam_otp/">gleam_otp</a></p>
+</div>
+</section>
+
+<section id="virtual">
+<h2>Virtual actors and actor runtimes</h2>
+<p>The JVM and .NET descendants of Erlang and the newer runtimes. Two ideas matter most for agents: virtual actors (an idle agent always exists and is loaded only when needed) and sharding plus event sourcing (exactly one live copy per agent, rebuilt from its history).</p>
+
+<div class="entry" id="orleans-2011">
+<h3>Orleans: Cloud Computing for Everyone <span class="tag">2011</span></h3>
+<p class="meta">Bykov et al., ACM SoCC 2011</p>
+<p>The first Orleans paper, describing grains as isolated units of state.</p>
+<p><span class="label">For agents:</span> history only; the 2014 report replaces it.</p>
+<p class="meta">Source: <a href="https://www.microsoft.com/en-us/research/publication/orleans-cloud-computing-for-everyone/">Microsoft Research</a></p>
+</div>
+
+<div class="entry" id="orleans-2014">
+<h3>Orleans: Distributed Virtual Actors <span class="tag">2014</span></h3>
+<p class="meta">Bernstein, Bykov, Geller, Kliot, Thelin, MSR tech report</p>
+<p>Introduces virtual actors: logical entities that always exist, are activated on the first message and deactivated when idle. Used for the Halo 4 cloud services.</p>
+<p><span class="label">For agents:</span> the paper to read for long-idle agents. An agent for a ticket always exists as an address; whether it is in memory is the runtime's business. Reminders wake an agent tomorrow. Delivery is at-least-once, so handlers must be idempotent, and after a failure two copies can briefly exist.</p>
+<p class="meta">Source: <a href="https://www.microsoft.com/en-us/research/wp-content/uploads/2016/02/Orleans-MSR-TR-2014-41.pdf">report PDF</a>; <a href="https://learn.microsoft.com/en-us/dotnet/orleans/grains/grain-lifecycle">current docs</a></p>
+</div>
+
+<div class="entry" id="akka">
+<h3>Akka typed actors and delivery reliability <span class="tag">toolkit</span></h3>
+<p class="meta">Scala and Java toolkit, started by Jonas Bonér</p>
+<p>An actor processes one message at a time; Akka Typed stops a failing actor by default and makes restarts opt-in with limits.</p>
+<p><span class="label">For agents:</span> base delivery is at-most-once, and messages to a crashed actor can vanish. The reliable delivery module adds resend and dedupe, and its work-pulling pattern fits a pool of worker agents taking tickets.</p>
+<p class="meta">Source: <a href="https://doc.akka.io/libraries/akka-core/current/general/message-delivery-reliability.html">Message Delivery Reliability</a>; <a href="https://doc.akka.io/libraries/akka-core/current/typed/reliable-delivery.html">Reliable delivery</a></p>
+</div>
+
+<div class="entry" id="akka-sharding">
+<h3>Akka Cluster Sharding and Persistence <span class="tag">toolkit</span></h3>
+<p class="meta">Akka documentation</p>
+<p>Sharding routes messages to entities by id across a cluster and passivates idle ones; Persistence rebuilds an actor by replaying its events.</p>
+<p><span class="label">For agents:</span> one live copy per agent id stops two copies acting at once. Graceful passivation buffers messages so an agent can sleep without dropping one sent at the wrong moment. Two copies writing to one history corrupt it, so keep a single writer.</p>
+<p class="meta">Source: <a href="https://doc.akka.io/libraries/akka-core/current/typed/cluster-sharding.html">Cluster Sharding</a>; <a href="https://doc.akka.io/libraries/akka-core/current/typed/persistence.html">Event Sourcing</a></p>
+</div>
+
+<div class="entry" id="ray">
+<h3>Ray actors <span class="tag">2018</span></h3>
+<p class="meta">Moritz, Nishihara, Wang et al., OSDI 2018</p>
+<p>A distributed framework for AI workloads where an actor is a stateful worker.</p>
+<p><span class="label">For agents:</span> by default Ray does not restart crashed actors, and a restarted one comes back empty unless you checkpoint. The AI-focused runtime has weaker defaults than Erlang or Orleans.</p>
+<p class="meta">Source: <a href="https://docs.ray.io/en/latest/ray-core/fault_tolerance/actors.html">Actor fault tolerance</a>; <a href="https://arxiv.org/abs/1712.05889">paper</a></p>
+</div>
+
+<div class="entry" id="pekko">
+<h3>Akka licence change and Apache Pekko <span class="tag">2022</span></h3>
+<p class="meta">Lightbend; Apache Software Foundation</p>
+<p>Akka moved to the Business Source License in September 2022; Pekko is an Apache 2.0 fork of Akka 2.6.</p>
+<p><span class="label">For agents:</span> nothing about coordination. For Akka's ideas in open source on the JVM, use Pekko.</p>
+<p class="meta">Source: <a href="https://akka.io/blog/why-we-are-changing-the-license-for-akka">Akka blog</a>; <a href="https://pekko.apache.org/">pekko.apache.org</a></p>
+</div>
+
+<div class="entry" id="dapr-actors">
+<h3>Dapr actors <span class="tag">docs</span></h3>
+<p class="meta">Dapr building block</p>
+<p>Virtual actors offered as a language-neutral sidecar, with turn-based access, timers and persisted reminders.</p>
+<p><span class="label">For agents:</span> evidence that the Orleans model ports to any language over HTTP or gRPC. <a href="#dapr-agents">Dapr Agents</a> later builds on it.</p>
+<p class="meta">Source: <a href="https://docs.dapr.io/developing-applications/building-blocks/actors/actors-overview/">Dapr actors overview</a></p>
+</div>
+
+<div class="entry" id="proto-actor">
+<h3>Proto.Actor <span class="tag">docs</span></h3>
+<p class="meta">Asynkron, .NET and Go</p>
+<p>Akka-style actors and Orleans-style virtual actors with cluster support.</p>
+<p><span class="label">For agents:</span> the same ideas if an agent runtime is written in Go.</p>
+<p class="meta">Source: <a href="https://proto.actor/docs/intro">proto.actor</a></p>
+</div>
+
+<div class="entry" id="effect-cluster">
+<h3>Effect Cluster <span class="tag">Effect v4</span></h3>
+<p class="meta">Effect-TS, <code>effect/cluster</code></p>
+<p>Entities addressed by id and routed by sharding, with persisted mailboxes, duplicate detection, passivation after idle, and singletons.</p>
+<p><span class="label">For agents:</span> an entity per agent gives a stable address on any machine and a mailbox that survives restarts; a Singleton is the "exactly one PM" answer. It is the base <a href="#shem">Shem</a> runs on.</p>
+<p class="meta">Source: <a href="https://github.com/Effect-TS/effect">Effect source</a>, <code>packages/effect/src/cluster/</code></p>
+</div>
+</section>
+
+<section id="caps">
+<h2>Capabilities (1966 to 2026)</h2>
+<p>One rule: a reference is the permission. Holding a reference is the only way to use a thing, and references move only by being passed in messages. The modern identity work (SPIFFE, token exchange, macaroons, UCAN, Biscuit, the agent drafts) rebuilds pieces of that rule for networks built around identity and access lists.</p>
+
+<div class="entry" id="dennis-van-horn">
+<h3>Dennis and Van Horn, Programming Semantics for Multiprogrammed Computations <span class="tag">1966</span></h3>
+<p class="meta">Communications of the ACM</p>
+<p>Introduced the word "capability": a protected pointer that both names an object and carries the rights to use it.</p>
+<p><span class="label">For agents:</span> an agent should not hold an ambient identity that can do anything its user can. It should hold a list of specific handles, each saying what and how. Miller and Shapiro's "Paradigm Regained" (2003) is the better first read.</p>
+<p class="meta">Source: <a href="https://dl.acm.org/doi/10.1145/365230.365252">ACM Digital Library</a>; <a href="https://pdos.csail.mit.edu/6.828/2004/readings/miller03paradigm.pdf">Paradigm Regained</a></p>
+</div>
+
+<div class="entry" id="keykos">
+<h3>KeyKOS, EROS and seL4 <span class="tag">1983 onward</span></h3>
+<p class="meta">Capability operating systems; KeyKOS in production since 1983</p>
+<p>KeyKOS processes were persistent and kept their keys across reboots; seL4 is a capability microkernel with a machine-checked proof, offering Mint and Revoke.</p>
+<p><span class="label">For agents:</span> an agent idle for days should wake with exactly its old grants, not re-derive them from a login. Delegating fewer rights and revoking everything derived from a grant are first-class operations.</p>
+<p class="meta">Source: <a href="https://css.csail.mit.edu/6.858/2014/readings/keykos.pdf">KeyKOS nanokernel paper</a>; <a href="https://sel4.systems/About/seL4-whitepaper.pdf">seL4 whitepaper</a></p>
+</div>
+
+<div class="entry" id="confused-deputy">
+<h3>Hardy, The Confused Deputy <span class="tag">1988</span></h3>
+<p class="meta">Norm Hardy, ACM SIGOPS Operating Systems Review</p>
+<p>A compiler with rights to a system directory was told to write its debug output to the billing file, and did, on its own rights.</p>
+<p><span class="label">For agents:</span> the central bug of tool-calling agents. An agent with a user's token acts on untrusted text that names a resource, and the check "may this agent touch it?" says yes. The fix is to pass the authority with the request. <a href="#camel">CaMeL</a> and <a href="#mcp">MCP</a>'s security guide both start here.</p>
+<p class="meta">Source: <a href="https://dl.acm.org/doi/10.1145/54289.871709">ACM Digital Library</a>; <a href="https://erights.medium.com/norm-hardys-place-in-history-cecf191df641">Miller's essay</a></p>
+</div>
+
+<div class="entry" id="myths">
+<h3>Capability Myths Demolished <span class="tag">2003</span></h3>
+<p class="meta">Miller, Yee, Shapiro</p>
+<p>Answers three objections: that access lists and capabilities are equivalent, that capabilities can't confine, and that they can't be revoked.</p>
+<p><span class="label">For agents:</span> the reply to "we already have role-based access": access lists can't name a resource per request, which is why the confused deputy happens. Forwarders revoke, and a confined agent is one started with no outward references.</p>
+<p class="meta">Source: <a href="https://papers.agoric.com/assets/pdf/papers/capability-myths-demolished.pdf">Agoric PDF</a></p>
+</div>
+
+<div class="entry" id="miller-thesis">
+<h3>Miller, Robust Composition <span class="tag">2006</span></h3>
+<p class="meta">Mark S. Miller, PhD thesis, Johns Hopkins; the E language</p>
+<p>Argues that objects which can only act through references they hold solve both security and concurrency. E runs single-threaded "vats" that talk by asynchronous messages and promises.</p>
+<p><span class="label">For agents:</span> a lead should hand a worker exactly the references its task needs. References spread only by creation, endowment or introduction, which gives an audit model. A revocable forwarder held by the supervisor is the template for "stop this agent now". Its last part ties back to <a href="#actors">actors</a>.</p>
+<p class="meta">Source: <a href="https://papers.agoric.com/papers/robust-composition/abstract/">Agoric (abstract and PDF)</a></p>
+</div>
+
+<div class="entry" id="hardened-js">
+<h3>Joe-E, Caja and Hardened JavaScript <span class="tag">2008 onward</span></h3>
+<p class="meta">Ocap subsets of Java and JavaScript; Agoric and Endo</p>
+<p>Shows an existing language can be cut down to a capability language; Hardened JavaScript's compartments run code with only the globals you pass in.</p>
+<p><span class="label">For agents:</span> code an agent wrote or downloaded can run in a compartment with no filesystem or network, just the handles the task needs. Much lighter than a VM.</p>
+<p class="meta">Source: <a href="https://hardenedjs.org/">hardenedjs.org</a>; <a href="https://people.eecs.berkeley.edu/~daw/papers/joe-e-ndss10.pdf">Joe-E paper</a></p>
+</div>
+
+<div class="entry" id="macaroons">
+<h3>Macaroons <span class="tag">2014</span></h3>
+<p class="meta">Birgisson et al., NDSS 2014</p>
+<p>Bearer tokens built from chained MACs where anyone can add a caveat without asking the issuer, and nobody can remove one.</p>
+<p><span class="label">For agents:</span> offline delegation down an agent tree: a lead narrows a token to one path, read-only, two hours, and the worker narrows it again. Third-party caveats model consent that the user can stop granting at any time.</p>
+<p class="meta">Source: <a href="https://research.google.com/pubs/archive/41892.pdf">Google Research PDF</a></p>
+</div>
+
+<div class="entry" id="pony">
+<h3>Pony reference capabilities <span class="tag">2015</span></h3>
+<p class="meta">Clebsch, Drossopoulou, Blessing, McNeil</p>
+<p>A type system for an actor language where each reference says what other aliases it denies, giving data-race freedom.</p>
+<p><span class="label">For agents:</span> messages should carry immutable data or transfer ownership, never shared mutable state. Pony's <code>tag</code> is the right type for "I can message this agent but not read its state".</p>
+<p class="meta">Source: <a href="https://www.ponylang.io/media/papers/fast-cheap.pdf">author PDF</a></p>
+</div>
+
+<div class="entry" id="capnp">
+<h3>Cap'n Proto RPC <span class="tag">docs</span></h3>
+<p class="meta">Capability-based RPC</p>
+<p>Object references are capabilities, and promise pipelining sends a chain of dependent calls in one round trip; higher levels add persistent capabilities and three-party handoff.</p>
+<p><span class="label">For agents:</span> a lead can say "spawn a worker, give it this repo, start this task" without waiting three times, and introduce two workers so they talk directly.</p>
+<p class="meta">Source: <a href="https://capnproto.org/rpc.html">capnproto.org/rpc.html</a></p>
+</div>
+
+<div class="entry" id="wasi">
+<h3>WASI and the component model <span class="tag">docs</span></h3>
+<p class="meta">WebAssembly</p>
+<p>A module has no built-in I/O, so it touches the world only through capabilities it is given at link time or at run time.</p>
+<p><span class="label">For agents:</span> a sandbox for agent tools where every power (one directory, one host, a clock) is an explicit import.</p>
+<p class="meta">Source: <a href="https://github.com/WebAssembly/WASI/blob/main/docs/Capabilities.md">WASI Capabilities doc</a></p>
+</div>
+
+<div class="entry" id="spiffe">
+<h3>SPIFFE and SPIRE <span class="tag">CNCF spec</span></h3>
+<p class="meta">Workload identity</p>
+<p>Each workload gets an attested identity with short-lived, automatically rotated certificates or JWTs.</p>
+<p><span class="label">For agents:</span> what Lesse means by "workload identity with short-lived certs rather than static keys": which agent is this, without a secret in its prompt. Identity is not authority, though; the confused deputy still applies.</p>
+<p class="meta">Source: <a href="https://spiffe.io/docs/latest/spiffe-about/spiffe-concepts/">SPIFFE concepts</a></p>
+</div>
+
+<div class="entry" id="rfc8693">
+<h3>OAuth 2.0 Token Exchange, RFC 8693 <span class="tag">2020</span></h3>
+<p class="meta">IETF Proposed Standard</p>
+<p>Defines delegation and impersonation precisely, with an <code>act</code> claim naming who is acting for whom.</p>
+<p><span class="label">For agents:</span> answers Lesse's "it was the agent, not the human": the token says <code>sub</code> = human, <code>act</code> = agent. Nested <code>act</code> claims give an audit chain from user to PM to worker, but only the current actor counts for access.</p>
+<p class="meta">Source: <a href="https://www.rfc-editor.org/rfc/rfc8693.html">RFC Editor</a></p>
+</div>
+
+<div class="entry" id="ucan">
+<h3>UCAN, Biscuit and ZCAP-LD <span class="tag">specs</span></h3>
+<p class="meta">Capability tokens without a central server</p>
+<p>Signed tokens that carry their own proof chain, where each delegation can only narrow what it was given.</p>
+<p><span class="label">For agents:</span> an agent asked to do something checks the authority presented, back to a root it trusts, not the asker's identity. UCAN's revocation spec admits revoking can't undo actions already taken.</p>
+<p class="meta">Source: <a href="https://github.com/ucan-wg/spec">UCAN spec</a>; <a href="https://doc.biscuitsec.org/getting-started/introduction.html">Biscuit</a>; <a href="https://w3c-ccg.github.io/zcap-spec/">ZCAP-LD</a></p>
+</div>
+
+<div class="entry" id="pop">
+<h3>mTLS, DPoP and rich authorization requests <span class="tag">RFCs</span></h3>
+<p class="meta">RFC 9449, RFC 9396</p>
+<p>Bind a token to a key the client holds, so a stolen token alone is useless; ask for structured permissions instead of scope strings.</p>
+<p><span class="label">For agents:</span> a token copied into a model's context or a log can't be replayed if it is bound to a key the runtime holds.</p>
+<p class="meta">Source: <a href="https://www.rfc-editor.org/rfc/rfc9449.html">RFC 9449</a>; <a href="https://www.rfc-editor.org/rfc/rfc9396.html">RFC 9396</a></p>
+</div>
+
+<div class="entry" id="spritely">
+<h3>Spritely Goblins and OCapN <span class="tag">2025</span></h3>
+<p class="meta">The Heart of Spritely whitepaper, May 2025; CapTP</p>
+<p>Distributed capability-secure objects, with a protocol for passing references between machines.</p>
+<p><span class="label">For agents:</span> the closest existing thing to capability-secure actors over a network. A logged revocable proxy is accountability and a kill switch in one pattern.</p>
+<p class="meta">Source: <a href="https://files.spritely.institute/papers/spritely-core.pdf">whitepaper PDF</a>; <a href="https://ocapn.org/">ocapn.org</a></p>
+</div>
+
+<div class="entry" id="camel">
+<h3>CaMeL, Defeating Prompt Injections by Design <span class="tag">2025</span></h3>
+<p class="meta">Debenedetti et al., Google, Google DeepMind, ETH Zurich</p>
+<p>Takes control flow only from the trusted query, and attaches capabilities to values so tool calls are checked against them.</p>
+<p><span class="label">For agents:</span> the clearest bridge from capabilities to LLM agents: treat the model reading untrusted text as a confused deputy and keep authority decisions out of it.</p>
+<p class="meta">Source: <a href="https://arxiv.org/abs/2503.18813">arXiv</a></p>
+</div>
+
+<div class="entry" id="lesse-secure">
+<h3>Lesse, Secure agents: architecture and sandboxing <span class="tag">2026</span></h3>
+<p class="meta">Katelyn Lesse, 13 September 2026</p>
+<p>"Split the brain from the hands": harness, state and credentials live outside the sandbox, and an egress proxy injects a credential scoped to each destination.</p>
+<p><span class="label">For agents:</span> credentials held outside the actor and handed out per call is the capability pattern. Her warning that "your kill switch is basically inside the thing you're trying to kill" is why the stop belongs to a supervisor outside, as in <a href="#armstrong-thesis">Erlang</a>.</p>
+<p class="meta">Source: <a href="https://www.katelynlesse.com/blog/secure-agents-architecture-and-sandboxing">katelynlesse.com</a></p>
+</div>
+
+<div class="entry" id="agent-drafts">
+<h3>IETF and OpenID agent drafts <span class="tag">2026</span></h3>
+<p class="meta">draft-ietf-wimse-aims-01 (2 November 2026); AAuth 1.0 draft 00 (6 December 2026); OAuth transaction tokens and identity chaining</p>
+<p>All still drafts. The WIMSE draft fits SPIFFE identity, token exchange and transaction tokens to agents; AAuth adds "missions", a goal the person approves, logged and identified by a hash.</p>
+<p><span class="label">For agents:</span> the standards are converging on workload identity for the agent, delegation tokens for the user and short-lived tokens per hop. Consent that lasts weeks is still open: missions are the first concrete attempt, and the WIMSE draft says mid-task approval needs more design.</p>
+<p class="meta">Source: <a href="https://www.ietf.org/archive/id/draft-ietf-wimse-aims-01.html">WIMSE agent draft</a>; <a href="https://openid.net/specs/aauth-protocol-1_0.html">AAuth</a></p>
+</div>
+</section>
+
+<section id="consensus">
+<h2>Time and consensus</h2>
+<p>How processes that crash, stall or lie agree on who is in charge, what happened in what order, and what the shared state is. For agents: highly available leads, stopping a stale lead, ordering room messages, detecting dead workers.</p>
+
+<div class="entry" id="lamport-1978">
+<h3>Lamport, Time, Clocks, and the Ordering of Events <span class="tag">1978</span></h3>
+<p class="meta">Leslie Lamport, Communications of the ACM</p>
+<p>Defines "happened before" and logical clocks, and ends with a replicated state machine.</p>
+<p><span class="label">For agents:</span> wall clocks from different agents can't order a room's messages; causality can. A counter on each room message gives every reader the same order. The state machine is the root of "replay the log to rebuild the agent".</p>
+<p class="meta">Source: <a href="https://lamport.azurewebsites.net/pubs/time-clocks.pdf">author PDF</a></p>
+</div>
+
+<div class="entry" id="byzantine">
+<h3>Byzantine Generals and PBFT <span class="tag">1982, 1999</span></h3>
+<p class="meta">Lamport, Shostak, Pease; Castro and Liskov</p>
+<p>Agreement when some participants send false messages; PBFT made it practical with 3f+1 replicas for f faulty ones.</p>
+<p><span class="label">For agents:</span> LLM agents can be confidently wrong or injected into lying, which is closer to a Byzantine fault than a crash. Don't trust one agent's report for an important decision.</p>
+<p class="meta">Source: <a href="https://lamport.azurewebsites.net/pubs/byz.pdf">Byzantine Generals PDF</a>; <a href="https://css.csail.mit.edu/6.824/2014/papers/castro-practicalbft.pdf">PBFT PDF</a></p>
+</div>
+
+<div class="entry" id="flp">
+<h3>FLP impossibility <span class="tag">1985</span></h3>
+<p class="meta">Fischer, Lynch, Paterson, Journal of the ACM</p>
+<p>No deterministic protocol can guarantee consensus in an asynchronous system if one process may crash.</p>
+<p><span class="label">For agents:</span> you can't tell a slow agent from a dead one. A worker thinking for four minutes looks like a crashed one, so timeouts will sometimes be wrong; design for that with <a href="#fencing">fencing</a>.</p>
+<p class="meta">Source: <a href="https://groups.csail.mit.edu/tds/papers/Lynch/jacm85.pdf">MIT TDS PDF</a></p>
+</div>
+
+<div class="entry" id="snapshots">
+<h3>Chandy and Lamport, Distributed Snapshots <span class="tag">1985</span></h3>
+<p class="meta">ACM Transactions on Computer Systems</p>
+<p>Records a consistent global state of a running system, messages in flight included, without stopping it.</p>
+<p><span class="label">For agents:</span> "is the team done?" and "are these agents deadlocked?" are global questions no single agent can answer. A snapshot also checkpoints a whole team at a consistent point.</p>
+<p class="meta">Source: <a href="https://lamport.azurewebsites.net/pubs/chandy.pdf">author PDF</a></p>
+</div>
+
+<div class="entry" id="vector-clocks">
+<h3>Vector clocks <span class="tag">1988</span></h3>
+<p class="meta">Fidge; Mattern, found independently</p>
+<p>One counter per process, so you can tell "A caused B" from "A and B were concurrent".</p>
+<p><span class="label">For agents:</span> when two agents edit the same plan at once, a vector clock says they were concurrent and need a merge, instead of the later timestamp silently winning. <a href="#crdts">CRDTs</a> track causality this way.</p>
+<p class="meta">Source: <a href="https://www.vs.inf.ethz.ch/publ/papers/VirtTimeGlobStates.pdf">Mattern PDF</a>; <a href="https://classpages.cselabs.umn.edu/Spring-2018/csci8980/Papers/Foundations/fidge.pdf">Fidge PDF</a></p>
+</div>
+
+<div class="entry" id="vr">
+<h3>Viewstamped Replication <span class="tag">1988, 2012</span></h3>
+<p class="meta">Oki and Liskov; Liskov and Cowling</p>
+<p>A primary replicates to backups, and a numbered view change installs a new primary when it fails.</p>
+<p><span class="label">For agents:</span> literally the highly available PM: one primary, hot standbys that saw every operation, and a view number so everyone knows which primary is current.</p>
+<p class="meta">Source: <a href="https://sands.kaust.edu.sa/classes/CS240/F21/papers/vr-revisited.pdf">VR Revisited PDF</a></p>
+</div>
+
+<div class="entry" id="leases">
+<h3>Gray and Cheriton, Leases <span class="tag">1989</span></h3>
+<p class="meta">SOSP 1989</p>
+<p>A right granted for a fixed time; a crashed holder blocks others for at most the lease term.</p>
+<p><span class="label">For agents:</span> "you own this ticket for 10 minutes, renew it or lose it". A crashed lead frees its work by itself; a paused one may still think it holds it, which is what fencing fixes.</p>
+<p class="meta">Source: <a href="https://web.eecs.umich.edu/~mosharaf/Readings/Leases.pdf">course PDF</a></p>
+</div>
+
+<div class="entry" id="failure-detectors">
+<h3>Chandra and Toueg, Unreliable Failure Detectors <span class="tag">1996</span></h3>
+<p class="meta">Journal of the ACM</p>
+<p>Models a failure detector that can be wrong and shows which kinds are enough for consensus.</p>
+<p><span class="label">For agents:</span> heartbeats from a harness are a failure detector, and an agent in a long tool call is a false suspicion. A supervisor must stay correct when its suspicions are wrong.</p>
+<p class="meta">Source: <a href="https://www.cs.utexas.edu/~lorenzo/corsi/cs380d/papers/p225-chandra.pdf">course PDF</a></p>
+</div>
+
+<div class="entry" id="paxos">
+<h3>Paxos <span class="tag">1998, 2001</span></h3>
+<p class="meta">Lamport, The Part-Time Parliament; Paxos Made Simple</p>
+<p>Agreement on one value while a majority is up, with numbered ballots so an old proposer can't override a newer one.</p>
+<p><span class="label">For agents:</span> every PM or lead decision should carry the term it was made under, and the team ignores older terms. A majority means two halves of a split team can't both think they decided.</p>
+<p class="meta">Source: <a href="https://lamport.azurewebsites.net/pubs/paxos-simple.pdf">Paxos Made Simple PDF</a></p>
+</div>
+
+<div class="entry" id="cap">
+<h3>CAP <span class="tag">2000 to 2012</span></h3>
+<p class="meta">Brewer's keynote; Gilbert and Lynch's proof; "CAP Twelve Years Later"</p>
+<p>During a partition a system chooses consistency or availability, per operation.</p>
+<p><span class="label">For agents:</span> when the room server or PM is unreachable, merging notes can carry on, but claiming a ticket or pushing to main should wait.</p>
+<p class="meta">Source: <a href="https://www.infoq.com/articles/cap-twelve-years-later-how-the-rules-have-changed/">CAP Twelve Years Later</a></p>
+</div>
+
+<div class="entry" id="tla">
+<h3>TLA+ and Specifying Systems <span class="tag">2002</span></h3>
+<p class="meta">Leslie Lamport</p>
+<p>A specification language with a model checker that explores every interleaving.</p>
+<p><span class="label">For agents:</span> write the PM-to-standby handoff as a spec and let the checker search for a state where two leads act or a message is lost.</p>
+<p class="meta">Source: <a href="https://lamport.azurewebsites.net/tla/book.html">book page (free PDF)</a></p>
+</div>
+
+<div class="entry" id="chubby">
+<h3>Chubby and ZooKeeper <span class="tag">2006, 2010</span></h3>
+<p class="meta">Burrows, OSDI 2006; Hunt et al., USENIX ATC 2010</p>
+<p>Small, highly available coordination services for locks, leader election and membership.</p>
+<p><span class="label">For agents:</span> don't make every agent run consensus. One coordination service answers "who is the lead", "who holds this ticket" and "who is alive"; ephemeral nodes are presence, watches are "tell me when the lead changes".</p>
+<p class="meta">Source: <a href="https://static.googleusercontent.com/media/research.google.com/en//archive/chubby-osdi06.pdf">Chubby PDF</a>; <a href="https://www.usenix.org/legacy/event/atc10/tech/full_papers/Hunt.pdf">ZooKeeper PDF</a></p>
+</div>
+
+<div class="entry" id="raft">
+<h3>Raft <span class="tag">2014</span></h3>
+<p class="meta">Ongaro and Ousterhout, USENIX ATC 2014</p>
+<p>Consensus split into leader election, log replication and safety, designed to be understood.</p>
+<p><span class="label">For agents:</span> terms only go up, so a lead that sees a higher term steps down. A new lead must already hold every committed decision. Client serial numbers make a retried command apply once.</p>
+<p class="meta">Source: <a href="https://raft.github.io/raft.pdf">paper PDF</a></p>
+</div>
+
+<div class="entry" id="fencing">
+<h3>Kleppmann, How to do distributed locking <span class="tag">2016</span></h3>
+<p class="meta">Martin Kleppmann, blog post; Chubby sequencers</p>
+<p>A lock alone is unsafe because a holder can pause past its expiry. A fencing token rises with each grant, and the resource rejects anything lower than it has seen.</p>
+<p><span class="label">For agents:</span> the direct answer to "a stale lead must not act". Every instruction carries the lead's term, and the ticket store, branch or room refuses anything older.</p>
+<p class="meta">Source: <a href="https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html">post</a></p>
+</div>
+
+<div class="entry" id="ddia">
+<h3>Designing Data-Intensive Applications <span class="tag">2017, 2026</span></h3>
+<p class="meta">Kleppmann (2nd edition with Riccomini), O'Reilly</p>
+<p>The practical book on replication, ordering, consensus and their failure modes.</p>
+<p><span class="label">For agents:</span> the whole topic in engineering terms, including process pauses and fencing tokens.</p>
+<p class="meta">Source: <a href="https://dataintensive.net/">dataintensive.net</a></p>
+</div>
+</section>
+
+<section id="calculi">
+<h2>Process calculi and session types</h2>
+<p>Mathematical models of processes talking over channels, and type systems that check a protocol is followed. For agents: describing a conversation between agents precisely enough that nobody waits forever or sends something the other side doesn't expect.</p>
+
+<div class="entry" id="csp">
+<h3>Hoare, Communicating Sequential Processes <span class="tag">1978, 1985</span></h3>
+<p class="meta">C. A. R. Hoare, CACM paper and Prentice Hall book</p>
+<p>Processes that communicate by synchronous messages, with an algebra of traces, refusals and deadlock.</p>
+<p><span class="label">For agents:</span> an agent's contract is the messages it accepts and sends, in order. Two agents each waiting for the other to speak is a CSP deadlock, and a tool can find it before you run them.</p>
+<p class="meta">Source: <a href="https://www.cs.cmu.edu/~crary/819-f09/Hoare78.pdf">1978 paper</a>; <a href="https://www.cs.ox.ac.uk/ucs/hoarebook.pdf">free book PDF</a></p>
+</div>
+
+<div class="entry" id="ccs">
+<h3>Milner, CCS <span class="tag">1980</span></h3>
+<p class="meta">Robin Milner, Springer LNCS 92</p>
+<p>A process calculus with bisimulation: two processes are equal if each can match the other's every step.</p>
+<p><span class="label">For agents:</span> a precise answer to "can I swap this agent for that one without anyone noticing?"</p>
+<p class="meta">Source: <a href="https://link.springer.com/book/10.1007/3-540-10235-3">Springer</a></p>
+</div>
+
+<div class="entry" id="pi">
+<h3>The pi-calculus <span class="tag">1989 to 1999</span></h3>
+<p class="meta">Milner, Parrow, Walker; Milner's 1999 book</p>
+<p>Extends CCS so channel names can be sent over channels, letting the network change shape as it runs.</p>
+<p><span class="label">For agents:</span> passing a channel is passing a <a href="#caps">capability</a>. A PM that hands a worker a private reply channel has given that worker, and only it, the right to answer.</p>
+<p class="meta">Source: <a href="https://www.lfcs.inf.ed.ac.uk/reports/89/ECS-LFCS-89-85/">LFCS report</a></p>
+</div>
+
+<div class="entry" id="session-types">
+<h3>Session types <span class="tag">1993, 1998</span></h3>
+<p class="meta">Honda; Honda, Vasconcelos, Kubo</p>
+<p>A type for a whole two-party conversation, where the two ends must have dual types.</p>
+<p><span class="label">For agents:</span> an agent-to-agent protocol can be a type, not a prose prompt. Duality catches the bug where both sides wait for the other.</p>
+<p class="meta">Source: <a href="https://link.springer.com/chapter/10.1007/BFb0053567">HVK 1998 on Springer</a></p>
+</div>
+
+<div class="entry" id="roscoe">
+<h3>Roscoe, The Theory and Practice of Concurrency, and FDR <span class="tag">1997</span></h3>
+<p class="meta">A. W. Roscoe; the FDR4 refinement checker</p>
+<p>The standard CSP textbook and the tool that checks models for deadlock, livelock and refinement.</p>
+<p><span class="label">For agents:</span> the route from "here is our handoff protocol" to "every interleaving has been checked".</p>
+<p class="meta">Source: <a href="https://www.cs.ox.ac.uk/people/bill.roscoe/publications/68b.pdf">book PDF</a>; <a href="https://cocotec.io/fdr/">FDR4</a></p>
+</div>
+
+<div class="entry" id="mpst">
+<h3>Multiparty session types <span class="tag">2008, 2016</span></h3>
+<p class="meta">Honda, Yoshida, Carbone, POPL 2008 and JACM</p>
+<p>One global type for a many-party conversation, projected onto a local type for each participant, for asynchronous messages.</p>
+<p><span class="label">For agents:</span> the closest theory to typed protocols between agents. Write the PM, lead and worker conversation once, derive each part, and check each LLM agent message by message at run time.</p>
+<p class="meta">Source: <a href="https://mrg.cs.ox.ac.uk/publications/a-very-gentle-introduction-to-multiparty-session-types/corrected.pdf">A Very Gentle Introduction</a></p>
+</div>
+
+<div class="entry" id="go">
+<h3>Go channels <span class="tag">2010, 2012</span></h3>
+<p class="meta">"Share Memory By Communicating"; Pike, "Go Concurrency Patterns"</p>
+<p>A practical descendant of CSP: "do not communicate by sharing memory; instead, share memory by communicating".</p>
+<p><span class="label">For agents:</span> give each piece of state one owner. <code>select</code> with a timeout is "give up on the worker after N minutes"; a quit channel stops an agent cleanly.</p>
+<p class="meta">Source: <a href="https://go.dev/blog/codelab-share">Go blog</a>; <a href="https://go.dev/talks/2012/concurrency.slide">slides</a></p>
+</div>
+
+<div class="entry" id="choreographies">
+<h3>Choreographies <span class="tag">2013, 2023</span></h3>
+<p class="meta">Carbone and Montesi, POPL 2013; Montesi's book; Choral</p>
+<p>Write a multi-party protocol as one program and compile it into one program per role.</p>
+<p><span class="label">For agents:</span> describe the team's workflow once and derive each agent's role, deadlock-free by construction. "Knowledge of choice": when a PM changes plan, tell everyone whose next step depends on it.</p>
+<p class="meta">Source: <a href="https://www.fabriziomontesi.com/introduction-to-choreographies/">Montesi's book page</a>; <a href="https://www.choral-lang.org/">Choral</a></p>
+</div>
+</section>
+
+<section id="crdts">
+<h2>CRDTs and local-first</h2>
+<p>Data that several replicas change without asking anyone and that still ends up the same. For agents: shared plans and notes edited by many agents at once, agents working while cut off, and knowing which actions need a coordinator.</p>
+
+<div class="entry" id="calm">
+<h3>CALM and Bloom <span class="tag">2010 to 2019</span></h3>
+<p class="meta">Hellerstein; Alvaro et al.; Hellerstein and Alvaro, "Keeping CALM"</p>
+<p>A program can run consistently without coordination exactly when it only adds conclusions and never retracts them.</p>
+<p><span class="label">For agents:</span> the rule for which actions need a coordinator. Adding a finding or a comment merges freely; "this task is finished", "no one has claimed this" or deleting need a leader, a lock or <a href="#consensus">consensus</a>.</p>
+<p class="meta">Source: <a href="https://arxiv.org/abs/1901.01930">Keeping CALM on arXiv</a></p>
+</div>
+
+<div class="entry" id="shapiro">
+<h3>Conflict-free Replicated Data Types <span class="tag">2011</span></h3>
+<p class="meta">Shapiro, Preguiça, Baquero, Zawirski</p>
+<p>Defines strong eventual consistency and catalogues counters, registers, sets, graphs and sequences that merge without conflict.</p>
+<p><span class="label">For agents:</span> shared state built this way needs no lock, and duplicate or reordered messages do no harm. You get convergence, not invariants like "one owner per ticket".</p>
+<p class="meta">Source: <a href="https://inria.hal.science/inria-00555588">comprehensive study on HAL</a></p>
+</div>
+
+<div class="entry" id="delta">
+<h3>Delta state CRDTs <span class="tag">2016</span></h3>
+<p class="meta">Almeida, Shoker, Baquero</p>
+<p>Ship only the small change, keeping tolerance to loss, duplication and reordering.</p>
+<p><span class="label">For agents:</span> send small deltas, resend freely, merge idempotently, and lost or repeated room messages stop being a correctness problem.</p>
+<p class="meta">Source: <a href="https://arxiv.org/abs/1603.01529">arXiv</a></p>
+</div>
+
+<div class="entry" id="json-crdt">
+<h3>A Conflict-Free Replicated JSON Datatype <span class="tag">2016</span></h3>
+<p class="meta">Kleppmann and Beresford</p>
+<p>A CRDT for nested JSON with defined behaviour for every concurrent edit.</p>
+<p><span class="label">For agents:</span> agent state is usually JSON-shaped, and this shows what happens when one agent deletes a step another is editing.</p>
+<p class="meta">Source: <a href="https://arxiv.org/abs/1608.03960">arXiv</a></p>
+</div>
+
+<div class="entry" id="yjs">
+<h3>Yjs and YATA <span class="tag">2016</span></h3>
+<p class="meta">Nicolaescu, Jahns, Derntl, Klamma, ACM GROUP 2016</p>
+<p>A CRDT framework for shared text, arrays and maps, with presence built in.</p>
+<p><span class="label">For agents:</span> several agents and a person editing the same plan live.</p>
+<p class="meta">Source: <a href="https://github.com/yjs/yjs">Yjs on GitHub</a></p>
+</div>
+
+<div class="entry" id="local-first">
+<h3>Local-first software <span class="tag">2019</span></h3>
+<p class="meta">Kleppmann, Wiggins, van Hardenberg, McGranaghan, Ink &amp; Switch</p>
+<p>Software where the primary copy is on the device and sync is layered on top with CRDTs.</p>
+<p><span class="label">For agents:</span> treat each agent as a local-first client: its own durable copy, working with no connection to the PM, syncing later without loss.</p>
+<p class="meta">Source: <a href="https://www.inkandswitch.com/local-first/">Ink &amp; Switch essay</a></p>
+</div>
+
+<div class="entry" id="automerge">
+<h3>Automerge <span class="tag">library</span></h3>
+<p class="meta">Ink &amp; Switch and Kleppmann line of work</p>
+<p>A CRDT library and sync engine for JSON-like documents that works offline and keeps full history.</p>
+<p><span class="label">For agents:</span> a shared plan many agents edit, with a record of who changed what.</p>
+<p class="meta">Source: <a href="https://automerge.org/">automerge.org</a></p>
+</div>
+
+<div class="entry" id="hard-parts">
+<h3>CRDTs: The Hard Parts <span class="tag">2020</span></h3>
+<p class="meta">Martin Kleppmann, talk</p>
+<p>Interleaving anomalies in text, moving items in lists and trees, metadata overhead.</p>
+<p><span class="label">For agents:</span> two agents inserting at the same place can interleave, and "move this step" is not delete plus insert.</p>
+<p class="meta">Source: <a href="https://martin.kleppmann.com/2020/07/06/crdt-hard-parts-hydra.html">talk page</a></p>
+</div>
+
+<div class="entry" id="bft-crdt">
+<h3>Making CRDTs Byzantine Fault Tolerant <span class="tag">2022</span></h3>
+<p class="meta">Martin Kleppmann, PaPoC 2022</p>
+<p>Safe CRDT sync when some replicas are malicious, using hashes of updates.</p>
+<p><span class="label">For agents:</span> state merged from agents that might be wrong or compromised can still converge if updates are content-addressed and signed.</p>
+<p class="meta">Source: <a href="https://martin.kleppmann.com/papers/bft-crdt-papoc22.pdf">PDF</a></p>
+</div>
+</section>
+
+<section id="sagas-es">
+<h2>Sagas, event sourcing, outbox</h2>
+<p>The database and messaging world solved "a long job across many systems, where any step can fail and any message can arrive twice" long before agents.</p>
+
+<div class="entry" id="sagas">
+<h3>Garcia-Molina and Salem, Sagas <span class="tag">1987</span></h3>
+<p class="meta">SIGMOD 1987</p>
+<p>A long transaction as a sequence of small ones, where a partial run is undone by compensating transactions.</p>
+<p><span class="label">For agents:</span> a multi-step task can't hold a lock across all steps. Each step with an outside effect needs a named undo, written next to the do, and a half-failed task runs the undos in reverse.</p>
+<p class="meta">Source: <a href="https://www.cs.princeton.edu/techreports/1987/070.pdf">tech report PDF</a></p>
+</div>
+
+<div class="entry" id="gray-reuter">
+<h3>Gray and Reuter, Transaction Processing <span class="tag">1992</span></h3>
+<p class="meta">Morgan Kaufmann</p>
+<p>The reference book on logs, recovery, durable queues and what "committed" means.</p>
+<p><span class="label">For agents:</span> the vocabulary the rest of this section assumes.</p>
+<p class="meta">Source: <a href="https://shop.elsevier.com/books/transaction-processing/gray/978-0-08-051955-5">Elsevier</a>; <a href="https://archive.org/details/transactionproce0000gray">Internet Archive loan</a></p>
+</div>
+
+<div class="entry" id="eip">
+<h3>Enterprise Integration Patterns <span class="tag">2003</span></h3>
+<p class="meta">Hohpe and Woolf</p>
+<p>A catalogue of messaging patterns, including Guaranteed Delivery, Idempotent Receiver and Dead Letter Channel.</p>
+<p><span class="label">For agents:</span> the full answer to lost messages: store before acknowledging, de-duplicate on receipt, and park undeliverable messages where someone will look. A room that drops a message to a vanished agent has no dead letter channel.</p>
+<p class="meta">Source: <a href="https://www.enterpriseintegrationpatterns.com/">pattern summaries</a></p>
+</div>
+
+<div class="entry" id="ddd">
+<h3>Domain-Driven Design <span class="tag">2003, 2013</span></h3>
+<p class="meta">Evans; Vernon, Implementing DDD</p>
+<p>Aggregates as consistency boundaries, bounded contexts, domain events.</p>
+<p><span class="label">For agents:</span> one agent owns one aggregate's state; anything spanning two agents is a message and eventual consistency, often a saga.</p>
+<p class="meta">Source: <a href="https://www.informit.com/store/implementing-domain-driven-design-9780321834577">Vernon on InformIT</a></p>
+</div>
+
+<div class="entry" id="helland-2007">
+<h3>Helland, Life beyond Distributed Transactions <span class="tag">2007, 2016</span></h3>
+<p class="meta">Pat Helland, CIDR 2007; ACM Queue 2016</p>
+<p>At scale, the only transaction scope is an entity with a unique key; entities talk by at-least-once messages and track what they've seen from each partner.</p>
+<p><span class="label">For agents:</span> the design rule for agent state. Each agent is an entity, nothing is atomic across two agents, and each remembers per sender what it already handled. An entity addressed by key is what <a href="#virtual">virtual actors</a> build.</p>
+<p class="meta">Source: <a href="https://www.cidrdb.org/cidr2007/papers/cidr07p15.pdf">CIDR PDF</a></p>
+</div>
+
+<div class="entry" id="event-sourcing">
+<h3>Event sourcing and CQRS <span class="tag">patterns</span></h3>
+<p class="meta">Fowler; Greg Young's CQRS Documents</p>
+<p>Store every change as an event and rebuild state from the log; use different models for commands and queries.</p>
+<p><span class="label">For agents:</span> an agent's state is a fold over what happened to it, so a crashed agent is rebuilt by replay and you can ask what it knew when. Steering is a command that must be durable; checking on an agent is a query that must not change it.</p>
+<p class="meta">Source: <a href="https://martinfowler.com/eaaDev/EventSourcing.html">Event Sourcing</a>; <a href="https://martinfowler.com/bliki/CQRS.html">CQRS</a></p>
+</div>
+
+<div class="entry" id="helland-2012">
+<h3>Helland, Idempotence Is Not a Medical Condition <span class="tag">2012</span></h3>
+<p class="meta">ACM Queue</p>
+<p>Retries fix lost messages, and retries are only safe if handling twice equals handling once.</p>
+<p><span class="label">For agents:</span> every room message, tool call and handoff needs an id, and "already did that" is a normal outcome.</p>
+<p class="meta">Source: <a href="https://queue.acm.org/detail.cfm?id=2187821">ACM Queue</a></p>
+</div>
+
+<div class="entry" id="kreps">
+<h3>Kreps, The Log <span class="tag">2013</span></h3>
+<p class="meta">Jay Kreps, LinkedIn engineering; Kafka exactly-once post by Narkhede</p>
+<p>The append-only log as the idea behind databases and replication; "exactly once" in Kafka is idempotent sends plus transactions.</p>
+<p><span class="label">For agents:</span> record model outputs in the log as inputs rather than recomputing them. "Exactly once" means at-least-once plus de-duplication; distrust any framework that doesn't say where the de-duplication happens.</p>
+<p class="meta">Source: <a href="https://www.linkedin.com/blog/engineering/distributed-systems/log-what-every-software-engineer-should-know-about-real-time-datas-unifying">The Log</a>; <a href="https://www.confluent.io/blog/exactly-once-semantics-are-possible-heres-how-apache-kafka-does-it/">Kafka post</a></p>
+</div>
+
+<div class="entry" id="mccaffrey">
+<h3>Distributed Sagas talk <span class="tag">2017</span></h3>
+<p class="meta">Caitie McCaffrey, J On The Beach</p>
+<p>Sagas as a protocol for microservices over an unreliable network.</p>
+<p><span class="label">For agents:</span> each request and each compensation must be safe to retry, which is exactly the situation of agents calling tools.</p>
+<p class="meta">Source: <a href="https://www.youtube.com/watch?v=0UTOLRTwOX0">video</a></p>
+</div>
+
+<div class="entry" id="stripe">
+<h3>Idempotency keys <span class="tag">2017</span></h3>
+<p class="meta">Brandur Leach, Stripe</p>
+<p>The client sends a unique key per operation; the server remembers it so a retry doesn't repeat the effect.</p>
+<p><span class="label">For agents:</span> an agent retrying a tool call after a timeout sends the same key. Durable workflow engines derive the key for you.</p>
+<p class="meta">Source: <a href="https://stripe.com/blog/idempotency">Stripe blog</a></p>
+</div>
+
+<div class="entry" id="saga-pattern">
+<h3>Saga orchestration and choreography <span class="tag">pattern</span></h3>
+<p class="meta">Chris Richardson, microservices.io</p>
+<p>A saga coordinated by an orchestrator, or by participants reacting to each other's events.</p>
+<p><span class="label">For agents:</span> the "lead agent versus agents reacting in a room" choice. Orchestration puts the plan and the undos in one place you can inspect and stop.</p>
+<p class="meta">Source: <a href="https://microservices.io/patterns/data/saga.html">saga pattern</a></p>
+</div>
+
+<div class="entry" id="outbox">
+<h3>Transactional outbox and inbox <span class="tag">pattern</span></h3>
+<p class="meta">Chris Richardson, microservices.io</p>
+<p>Write the outgoing message in the same transaction as the change and let a relay send it; the receiver records handled ids.</p>
+<p><span class="label">For agents:</span> the concrete build for "nothing an agent sends is lost": decide and record the message in one step, a courier delivers with retries, and the receiver dedupes.</p>
+<p class="meta">Source: <a href="https://microservices.io/patterns/data/transactional-outbox.html">outbox</a>; <a href="https://microservices.io/patterns/communication-style/idempotent-consumer.html">idempotent consumer</a></p>
+</div>
+</section>
+
+<section id="durable">
+<h2>Durable workflows</h2>
+<p>Engines that run a long job as ordinary code that survives crashes and weeks of waiting: they record each step's result and replay. They are <a href="#sagas-es">sagas, event sourcing and the outbox</a> packaged as a runtime.</p>
+
+<div class="entry" id="temporal">
+<h3>Temporal and Cadence <span class="tag">platform</span></h3>
+<p class="meta">Open-source durable execution</p>
+<p>Workflow code replayed against an append-only event history; activities for non-deterministic work; signals, updates and queries; cancellation; durable timers.</p>
+<p><span class="label">For agents:</span> each model and tool call is an activity, so a crashed run resumes without re-calling the model or re-sending the email. Steering is an update, status is a query, stopping is cancellation, and waiting weeks for consent is a timer raced against a signal.</p>
+<p class="meta">Source: <a href="https://docs.temporal.io/workflow-execution">Temporal docs</a></p>
+</div>
+
+<div class="entry" id="step-functions">
+<h3>AWS Step Functions <span class="tag">service</span></h3>
+<p class="meta">AWS</p>
+<p>Managed state-machine workflows; a task token pauses a run until an outside service returns it.</p>
+<p><span class="label">For agents:</span> the cleanest form of "park until someone answers". Standard versus Express is a plain statement that exactly-once costs more.</p>
+<p class="meta">Source: <a href="https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html">AWS docs</a></p>
+</div>
+
+<div class="entry" id="durable-functions">
+<h3>Durable Functions semantics <span class="tag">2021</span></h3>
+<p class="meta">Burckhardt et al., OOPSLA 2021; Azure Durable Functions</p>
+<p>Proves that record-and-replay gives the same result as a run that never crashed, for deterministic orchestrations. Durable Entities are actors.</p>
+<p><span class="label">For agents:</span> the proof behind "replay the log and skip finished steps", and a model of workflows talking to long-lived stateful agents. Events that arrive before the wait are buffered, so an early steering message isn't lost.</p>
+<p class="meta">Source: <a href="https://angelhof.github.io/files/papers/durable-functions-2021-oopsla.pdf">author PDF</a></p>
+</div>
+
+<div class="entry" id="netherite">
+<h3>Netherite <span class="tag">2022</span></h3>
+<p class="meta">Burckhardt et al., VLDB 2022</p>
+<p>A faster engine for Durable Functions with partitioning and group commit.</p>
+<p><span class="label">For agents:</span> how to make the log cheap enough to record every agent step, if you build an engine.</p>
+<p class="meta">Source: <a href="https://www.vldb.org/pvldb/vol15/p1591-burckhardt.pdf">VLDB PDF</a></p>
+</div>
+
+<div class="entry" id="dbos">
+<h3>DBOS <span class="tag">library</span></h3>
+<p class="meta">Grew from the DBOS research system (PVLDB vol 15)</p>
+<p>Durable workflows that checkpoint to Postgres with no separate server.</p>
+<p><span class="label">For agents:</span> if you already have Postgres, one write per step gives restartable agent runs.</p>
+<p class="meta">Source: <a href="https://docs.dbos.dev/architecture">DBOS architecture</a></p>
+</div>
+
+<div class="entry" id="restate">
+<h3>Restate <span class="tag">server</span></h3>
+<p class="meta">Durable execution server</p>
+<p>Journals each handler step and replays after a crash; Virtual Objects are keyed state with one writer at a time.</p>
+<p><span class="label">For agents:</span> its agent design splits the controller from the busy turn "so you can steer a running turn or respond to approvals while it works". A control mailbox apart from the worker is the answer to steering an agent mid-turn.</p>
+<p class="meta">Source: <a href="https://docs.restate.dev/ai/patterns/sessions">durable sessions</a></p>
+</div>
+
+<div class="entry" id="inngest">
+<h3>Inngest <span class="tag">service</span></h3>
+<p class="meta">Hosted durable execution</p>
+<p>Functions as named steps; <code>waitForEvent</code> pauses a run without a process until a matching event or timeout.</p>
+<p><span class="label">For agents:</span> human-in-the-loop as draft, wait for approval, then send or abort, matched by a correlation id.</p>
+<p class="meta">Source: <a href="https://www.inngest.com/docs/durable-execution/durable-agents/human-in-the-loop">human in the loop</a></p>
+</div>
+
+<div class="entry" id="effect-workflow">
+<h3>Effect Workflow <span class="tag">Effect v4</span></h3>
+<p class="meta">Effect-TS, <code>effect/workflow</code></p>
+<p>Workflows, activities with idempotency keys, compensations, durable deferreds, durable clocks and queues, runnable on <a href="#effect-cluster">Effect Cluster</a>.</p>
+<p><span class="label">For agents:</span> every agent need has a named primitive: activities survive restarts, <code>withCompensation</code> is a saga, a DurableDeferred is steering or consent, <code>interrupt</code> stops and runs compensations, and the queue's dead letter parks poison work.</p>
+<p class="meta">Source: <a href="https://github.com/Effect-TS/effect">Effect source</a>, <code>packages/effect/src/workflow/</code></p>
+</div>
+</section>
+
+<section id="mas">
+<h2>Multi-agent systems research</h2>
+<p>The field that spent decades on what an agent is, how agents talk, hand off work, share a workspace, keep or drop a goal, and get stopped. The reasoning theory aged badly; the coordination protocols aged well. It was built on top of <a href="#actors">actors</a>.</p>
+
+<div class="entry" id="speech-acts">
+<h3>Speech act theory <span class="tag">1962, 1969</span></h3>
+<p class="meta">Austin, How to Do Things with Words; Searle, Speech Acts</p>
+<p>Many utterances do something (ask, order, promise) rather than describe something.</p>
+<p><span class="label">For agents:</span> the root of every typed agent message. Separate a message's force (request, inform, cancel) from its content, so the receiver can apply rules by act, such as "informs never trigger tool calls".</p>
+<p class="meta">Source: <a href="https://www.masfoundations.org/">Shoham and Leyton-Brown, section 8.3 (free)</a></p>
+</div>
+
+<div class="entry" id="contract-net">
+<h3>Smith, The Contract Net Protocol <span class="tag">1980</span></h3>
+<p class="meta">Reid G. Smith, IEEE Transactions on Computers</p>
+<p>A manager announces a task, nodes bid, the manager awards it, and the contractor reports back; a contractor can subcontract.</p>
+<p><span class="label">For agents:</span> the PM, lead and worker pattern, with details frameworks still skip: who may bid and when the offer lapses, interim reports, and a termination message that ends the contract and all its subcontracts. FIPA standardised it, and <a href="#a2a">A2A</a>'s tasks echo it.</p>
+<p class="meta">Source: <a href="https://www.reidgsmith.com/The_Contract_Net_Protocol_Dec-1980.pdf">author PDF</a></p>
+</div>
+
+<div class="entry" id="hearsay">
+<h3>Hearsay-II and the blackboard model <span class="tag">1980, 1986</span></h3>
+<p class="meta">Erman, Hayes-Roth, Lesser, Reddy; Nii's survey in AI Magazine</p>
+<p>Specialist modules read and write a shared workspace, and a control component decides who acts next.</p>
+<p><span class="label">For agents:</span> rooms and shared scratchpads are blackboards. The hard part is control: who acts next, and how to stop specialists overwriting each other. Entries were rated hypotheses with a source, which poisoned agent memory needs.</p>
+<p class="meta">Source: <a href="https://dl.acm.org/doi/10.1145/356810.356816">Hearsay-II on ACM</a>; <a href="https://en.wikipedia.org/wiki/Blackboard_system">overview</a></p>
+</div>
+
+<div class="entry" id="davis-smith">
+<h3>Negotiation as a Metaphor for Distributed Problem Solving <span class="tag">1983</span></h3>
+<p class="meta">Davis and Smith, Artificial Intelligence</p>
+<p>Negotiation (announce, bid, award) as the general way loosely coupled solvers share tasks.</p>
+<p><span class="label">For agents:</span> delegation is a negotiation, not a function call. An orchestrator that just assigns work ignores whether the worker can do the job now.</p>
+<p class="meta">Source: <a href="https://www.sciencedirect.com/science/article/pii/0004370283900152">ScienceDirect</a></p>
+</div>
+
+<div class="entry" id="minsky">
+<h3>Minsky, The Society of Mind <span class="tag">1986</span></h3>
+<p class="meta">Simon &amp; Schuster</p>
+<p>Intelligence built from the interactions of simple, mindless agents.</p>
+<p><span class="label">For agents:</span> inspiration only; nothing in it covers identity, failure or stopping. It is where "society of agents" language comes from.</p>
+<p class="meta">Source: <a href="https://en.wikipedia.org/wiki/Society_of_Mind">overview</a></p>
+</div>
+
+<div class="entry" id="bratman">
+<h3>Bratman, Intention, Plans, and Practical Reason <span class="tag">1987</span></h3>
+<p class="meta">Michael Bratman</p>
+<p>Intentions are commitments to partial plans that resist reconsideration.</p>
+<p><span class="label">For agents:</span> commitment is a resource to manage. A steering message is new information that should cause reconsideration of some intentions and not others.</p>
+<p class="meta">Source: <a href="https://en.wikipedia.org/wiki/Michael_Bratman">overview</a></p>
+</div>
+
+<div class="entry" id="cohen-levesque">
+<h3>Cohen and Levesque, Intention is Choice with Commitment <span class="tag">1990</span></h3>
+<p class="meta">Artificial Intelligence</p>
+<p>Intention as a goal kept until it is achieved, impossible or no longer relevant. FIPA built its act semantics on it.</p>
+<p><span class="label">For agents:</span> the formal version of "when should my agent stop?"</p>
+<p class="meta">Source: <a href="https://www.sciencedirect.com/science/article/pii/0004370290900555">ScienceDirect (open archive)</a></p>
+</div>
+
+<div class="entry" id="shoham">
+<h3>Shoham, agent-oriented programming <span class="tag">1990, 1993</span></h3>
+<p class="meta">Yoav Shoham; later the Shoham and Leyton-Brown textbook (2009)</p>
+<p>Agents as programs whose state is beliefs and commitments and whose messages are speech acts.</p>
+<p><span class="label">For agents:</span> the textbook is the best free source on agents that are self-interested or can lie, which matters once agents from different owners talk.</p>
+<p class="meta">Source: <a href="https://www.masfoundations.org/">masfoundations.org (free book)</a></p>
+</div>
+
+<div class="entry" id="bdi">
+<h3>Rao and Georgeff, BDI <span class="tag">1991, 1995</span></h3>
+<p class="meta">Australian AI Institute; ICMAS-95</p>
+<p>Beliefs, desires and intentions as separate parts, and three commitment strategies: blind, single-minded and open-minded.</p>
+<p><span class="label">For agents:</span> the three strategies are three stop semantics. Blind is today's default agent loop and Lesse's "well-intentioned persistence"; open-minded drops a goal when its principal no longer wants it, which is what a cancel should cause.</p>
+<p class="meta">Source: <a href="https://cdn.aaai.org/ICMAS/1995/ICMAS95-042.pdf">1995 paper</a>; <a href="https://jmvidal.cse.sc.edu/library/rao91a.pdf">1991 note</a></p>
+</div>
+
+<div class="entry" id="kqml">
+<h3>KQML <span class="tag">1993</span></h3>
+<p class="meta">Finin et al., DARPA Knowledge Sharing Initiative, draft spec</p>
+<p>A message is a performative (tell, ask-if, achieve, advertise, sorry, error) wrapped around content in any language, with facilitators that broker and route.</p>
+<p><span class="label">For agents:</span> the envelope and content split that <a href="#mcp">MCP</a> and <a href="#a2a">A2A</a> repeat. <code>advertise</code> plus a facilitator is agent discovery; <code>sorry</code> and <code>error</code> make silence detectable.</p>
+<p class="meta">Source: <a href="http://www.csee.umbc.edu/~finin/papers/kqmlspec.pdf">draft spec PDF</a></p>
+</div>
+
+<div class="entry" id="wooldridge-jennings">
+<h3>Wooldridge and Jennings, Intelligent Agents: Theory and Practice <span class="tag">1995</span></h3>
+<p class="meta">Knowledge Engineering Review</p>
+<p>Fixed the field's definition of an agent: autonomy, social ability, reactivity, pro-activeness. It ties agents to Agha's actors.</p>
+<p><span class="label">For agents:</span> an agent is a process with state that talks by messages, so identity, lifecycle, messaging and supervision come before reasoning.</p>
+<p class="meta">Source: <a href="https://www.cs.cmu.edu/~motionplanning/papers/sbp_papers/integrated1/woodridge_intelligent_agents.pdf">preprint PDF</a></p>
+</div>
+
+<div class="entry" id="jason">
+<h3>AgentSpeak(L) and Jason <span class="tag">1996, 2007</span></h3>
+<p class="meta">Rao; Bordini, Hübner, Wooldridge</p>
+<p>A language and interpreter for BDI agents: a reasoning cycle that takes an event, picks a plan and pushes an intention.</p>
+<p><span class="label">For agents:</span> the closest classical ancestor of an LLM agent loop, with explicit points where messages are read and intentions can be suspended or dropped.</p>
+<p class="meta">Source: <a href="https://jason-lang.github.io/">Jason</a></p>
+</div>
+
+<div class="entry" id="fipa">
+<h3>FIPA ACL, protocols and Agent Management <span class="tag">2002</span></h3>
+<p class="meta">FIPA standards; JADE</p>
+<p>22 communicative acts, an envelope with <code>conversation-id</code>, <code>in-reply-to</code> and <code>reply-by</code>, the Request and Contract Net protocols, and a mandatory Agent Management System per platform.</p>
+<p><span class="label">For agents:</span> the most complete answer to what an agent message should look like. Agree or Refuse before the work, Inform or Failure after. The AMS issues each agent's identity and can suspend, resume or force quit any agent: Lesse's kill switch, specified in 2002. Keep the envelope and protocols; skip the modal logic.</p>
+<p class="meta">Source: <a href="https://web.archive.org/web/2023id_/http://www.fipa.org/specs/fipa00061/SC00061G.pdf">ACL Message Structure</a>; <a href="https://web.archive.org/web/2019id_/http://www.fipa.org/specs/fipa00023/SC00023K.pdf">Agent Management</a></p>
+</div>
+
+<div class="entry" id="trust">
+<h3>Trust and reputation models <span class="tag">2005</span></h3>
+<p class="meta">Sabater and Sierra, Artificial Intelligence Review</p>
+<p>Models for deciding how far to rely on another agent from experience and from what others report.</p>
+<p><span class="label">For agents:</span> Lesse's "how does an agent trust another agent?" has a long literature. Trust is per task, built from outcomes, and reputation is a claim that can be poisoned. Capabilities bound what a trusted-but-wrong agent can do.</p>
+<p class="meta">Source: <a href="https://link.springer.com/article/10.1007/s10462-004-0041-5">Springer</a></p>
+</div>
+
+<div class="entry" id="wooldridge-book">
+<h3>Wooldridge, An Introduction to MultiAgent Systems <span class="tag">2009</span></h3>
+<p class="meta">2nd edition, Wiley</p>
+<p>The standard undergraduate textbook of the field.</p>
+<p><span class="label">For agents:</span> the most readable single tour of architectures, communication, cooperation and negotiation.</p>
+<p class="meta">Source: <a href="https://www.cs.ox.ac.uk/people/michael.wooldridge/pubs/imas/IMAS2e.html">author's page (free slides)</a></p>
+</div>
+
+<div class="entry" id="orgs">
+<h3>Hewitt, Perfect Disruption: from Mental Agents to ORGs <span class="tag">essay</span></h3>
+<p class="meta">Carl Hewitt, IEEE Internet Computing</p>
+<p>Argues large systems should be organisations with authority, accountability and pledged commitments, implemented by actors, not mental agents.</p>
+<p><span class="label">For agents:</span> roles, commitments and audit trails beat prompts that describe an agent's personality, and the system must tolerate agents holding contradictory information.</p>
+<p class="meta">Source: <a href="http://www-cdr.stanford.edu/~petrie/online/peer2peer/w6peerXgal-08.pdf">preprint PDF</a></p>
+</div>
+</section>
+
+<section id="shem-line">
+<h2>Shem and live upgrades</h2>
+<p>Shem is the newest work here and the only one built for agents from the start. Its open question, upgrading code under running agents, has older answers.</p>
+
+<div class="entry" id="smalltalk">
+<h3>Smalltalk images <span class="tag">background</span></h3>
+<p class="meta">Pharo by Example 9</p>
+<p>A running system's objects, classes and compiled methods saved together, with a changes file to recover source.</p>
+<p><span class="label">For agents:</span> the appeal and risk of one durable unit holding code and state. De Goes's "agents could see and edit their own state" is this idea for one actor.</p>
+<p class="meta">Source: <a href="https://books.pharo.org/pharo-by-example9/site/getting-started-with.html">Pharo by Example</a></p>
+</div>
+
+<div class="entry" id="erlang-hot">
+<h3>Erlang hot code loading <span class="tag">docs</span></h3>
+<p class="meta">OTP release handling and appup</p>
+<p>Two versions of a module run at once, and each process migrates its own state at a quiet point with <code>code_change</code>.</p>
+<p><span class="label">For agents:</span> an agent's state change on upgrade is an explicit, versioned function from old state to new, run between messages. The reference design for live upgrades.</p>
+<p class="meta">Source: <a href="https://www.erlang.org/doc/system/release_handling.md">Release Handling</a></p>
+</div>
+
+<div class="entry" id="unison">
+<h3>Unison <span class="tag">language</span></h3>
+<p class="meta">Content-addressed code</p>
+<p>Each definition is identified by a hash of its syntax tree.</p>
+<p><span class="label">For agents:</span> record a code hash with each agent's state, and an old agent can keep running old code with no ambiguity about which code that is.</p>
+<p class="meta">Source: <a href="https://www.unison-lang.org/docs/the-big-idea/">The big idea</a></p>
+</div>
+
+<div class="entry" id="temporal-versioning">
+<h3>Temporal versioning <span class="tag">docs</span></h3>
+<p class="meta">Temporal workflow definition</p>
+<p>Replay needs deterministic code, so changing a workflow's commands needs explicit versioning or patching.</p>
+<p><span class="label">For agents:</span> replay-based durability ties a running agent to the exact code that started it; snapshot-based durability ties it only to its state's schema, which is easier to upgrade for agents that run for weeks.</p>
+<p class="meta">Source: <a href="https://docs.temporal.io/workflow-definition">Temporal docs</a></p>
+</div>
+
+<div class="entry" id="golem">
+<h3>Golem <span class="tag">runtime</span></h3>
+<p class="meta">Open-source durable runtime; De Goes is its founder</p>
+<p>Runs agents as WASM components and replays a log of every nondeterministic call after a crash; updates replay old logs against new code.</p>
+<p><span class="label">For agents:</span> two ways to survive a crash: record everything and replay, or make each step pure and save state per step. Shem chose the second.</p>
+<p class="meta">Source: <a href="https://github.com/golemcloud/golem">GitHub</a></p>
+</div>
+
+<div class="entry" id="shem">
+<h3>Shem <span class="tag">2026</span></h3>
+<p class="meta">John De Goes, released at Effect Days, 10 December 2026; provisional preview</p>
+<p>Durable actors and stateless functions on Effect, with providers for memory, SQLite, Effect Cluster, Cloudflare and Golem. An actor turn is pure; side effects are function calls with idempotency keys.</p>
+<p><span class="label">For agents:</span> state and outbox are saved together each turn, so a crash between deciding and telling another agent can't lose or double a message: the <a href="#outbox">outbox</a> built into the actor. The agent loop is an actor whose steer, interrupt and wait-for-a-person are typed methods. Its claim to test: an agent system needs only two primitives, <a href="#actors">actors</a> plus <a href="#durable">durable execution</a>.</p>
+<p class="meta">Source: <a href="https://github.com/jdegoes/shem">repository and guide</a>; <a href="https://degoes.net/shem/">degoes.net/shem</a>; <a href="https://x.com/jdegoes/status/2131070764539601321">talk thread</a></p>
+</div>
+
+<div class="entry" id="shem-upgrade">
+<h3>Shem's open upgrade design <span class="tag">2026</span></h3>
+<p class="meta">Shem ticket 13 and decision 409</p>
+<p>Nothing built yet. The tentative rule: newest code wins, old state and pending requests must decode under the new schemas or fail loudly.</p>
+<p><span class="label">For agents:</span> long-running agents outlive the code they started on, so every runtime needs an answer. Shem's pure turns give the quiet point for free; <a href="#erlang-hot">Erlang</a> and <a href="#unison">Unison</a> show the other options.</p>
+<p class="meta">Source: <a href="https://github.com/jdegoes/shem/blob/45ce968/shem-tickets/0013-deploying-new-code-while-work-is-in-flight-has-no-story.md">ticket 13</a></p>
+</div>
+</section>
+
+<section id="today">
+<h2>Today's frameworks and protocols</h2>
+<p>As read on 12 December 2026. The protocols have rebuilt the FIPA envelope and task lifecycle and the OAuth side of capabilities; the durable runtimes have rebuilt workflows and virtual actors; the agent SDKs are mostly agent loops with checkpoints. Almost none has supervision with restart policies, a durable per-agent mailbox, an agent identity separate from the user's, or a cancel guaranteed to cascade.</p>
+
+<div class="entry" id="memgpt">
+<h3>Letta and MemGPT <span class="tag">2023</span></h3>
+<p class="meta">Packer et al., arXiv 2310.08560; Letta platform</p>
+<p>Virtual context management modelled on operating-system memory, with all agent state persisted.</p>
+<p><span class="label">Repeats:</span> virtual memory for the context window, and a persistent actor whose state outlives any activation. It covers one agent's memory, not coordination, and shared memory lacks the <a href="#hearsay">blackboard</a>'s source and rating per entry.</p>
+<p class="meta">Source: <a href="https://arxiv.org/abs/2310.08560">MemGPT paper</a>; <a href="https://docs.letta.com/">Letta docs</a></p>
+</div>
+
+<div class="entry" id="a2a">
+<h3>A2A (Agent2Agent) <span class="tag">2025</span></h3>
+<p class="meta">Created by Google, launched April 2025, moved to the Linux Foundation 23 June 2025; version 1.0.0</p>
+<p>A protocol between opaque agent systems: Agent Cards describe each agent, and work is a Task with states such as working, input required, rejected and completed.</p>
+<p><span class="label">Repeats:</span> <a href="#fipa">FIPA</a>, most directly of anything here. Agent Card is the directory entry or KQML <code>advertise</code>, task states are the Request protocol plus the <a href="#contract-net">contract net</a>, <code>REJECTED</code> is <code>refuse</code>, <code>contextId</code> is <code>conversation-id</code>. Missing: idempotent send is optional, cancel is best effort and doesn't cascade, no reply deadline.</p>
+<p class="meta">Source: <a href="https://a2a-protocol.org/latest/specification/">A2A spec</a></p>
+</div>
+
+<div class="entry" id="langgraph">
+<h3>LangGraph <span class="tag">docs</span></h3>
+<p class="meta">LangChain</p>
+<p>A graph runtime with per-thread checkpoints and interrupts that wait until resumed.</p>
+<p><span class="label">Repeats:</span> a checkpointed workflow, with the thread as a weak virtual actor. Resume re-runs the whole node, so side effects can repeat with no built-in idempotency key; the default in-memory saver loses everything on restart.</p>
+<p class="meta">Source: <a href="https://docs.langchain.com/oss/python/langgraph/interrupts">interrupts page</a></p>
+</div>
+
+<div class="entry" id="autogen">
+<h3>AutoGen Core and Microsoft Agent Framework <span class="tag">docs</span></h3>
+<p class="meta">Microsoft; AutoGen now unsupported, Agent Framework 1.0 its successor</p>
+<p>AutoGen Core addressed agents by type plus key and created them on first message across a distributed runtime. Agent Framework moved to workflow graphs with checkpoints and A2A hosting.</p>
+<p><span class="label">Repeats:</span> <a href="#orleans-2014">Orleans</a> virtual actors, the clearest case. But paging idle agents out was "not implemented yet" when the project was archived, which is the part that answers Lesse's idle-agent problem.</p>
+<p class="meta">Source: <a href="https://microsoft.github.io/autogen/stable/user-guide/core-user-guide/core-concepts/agent-identity-and-lifecycle.html">AutoGen agent identity</a>; <a href="https://learn.microsoft.com/en-us/agent-framework/overview/agent-framework-overview">Agent Framework</a></p>
+</div>
+
+<div class="entry" id="crewai">
+<h3>CrewAI <span class="tag">docs</span></h3>
+<p class="meta">Open-source Python framework</p>
+<p>Flows (event-driven workflows with persisted state) and Crews (teams of role-based agents).</p>
+<p><span class="label">Repeats:</span> an event-driven workflow, and a contract net without bidding since roles are assigned up front. State is a snapshot, not a step log.</p>
+<p class="meta">Source: <a href="https://docs.crewai.com/en/concepts/flows">Flows docs</a></p>
+</div>
+
+<div class="entry" id="openai-sdk">
+<h3>OpenAI Agents SDK <span class="tag">docs</span></h3>
+<p class="meta">OpenAI, successor to Swarm</p>
+<p>Agents, handoffs, guardrails, sessions and tracing.</p>
+<p><span class="label">Repeats:</span> a handoff is an actor "become" or a FIPA Proxy that passes the whole transcript, so upstream injections travel too. Guardrails are a reference monitor, but in default parallel mode they can lose the race with the action they guard.</p>
+<p class="meta">Source: <a href="https://openai.github.io/openai-agents-python/guardrails/">guardrails page</a></p>
+</div>
+
+<div class="entry" id="claude-sdk">
+<h3>Claude Agent SDK <span class="tag">docs</span></h3>
+<p class="meta">Anthropic</p>
+<p>The Claude Code agent loop as a library; subagents run in their own conversation and return only their final message.</p>
+<p><span class="label">Repeats:</span> actor spawn and single reply, with per-subagent tool lists as <a href="#caps">attenuated capabilities</a>. Missing: a restart policy, and the subagents page describes no cascading cancel or messages to a running subagent.</p>
+<p class="meta">Source: <a href="https://docs.claude.com/en/docs/agent-sdk/subagents">subagents page</a></p>
+</div>
+
+<div class="entry" id="adk">
+<h3>Google ADK <span class="tag">docs</span></h3>
+<p class="meta">Agent Development Kit</p>
+<p>Graph workflows with human input nodes and a Resume feature that logs completed tasks.</p>
+<p><span class="label">Repeats:</span> the durable workflow activity log. Tools run "at least once, and may run more than once", so deduplication is left to the tool author.</p>
+<p class="meta">Source: <a href="https://adk.dev/runtime/resume/">Resume docs</a></p>
+</div>
+
+<div class="entry" id="dapr-agents">
+<h3>Dapr Agents <span class="tag">docs</span></h3>
+<p class="meta">Dapr, v1.0</p>
+<p>LLM agents on Dapr's workflow API, which uses actors underneath.</p>
+<p><span class="label">Repeats:</span> <a href="#dapr-actors">virtual actors</a>, event-sourced durable workflows and pub/sub, all named as such: the closest to what this project would recommend. Supervision and per-agent identity are not described.</p>
+<p class="meta">Source: <a href="https://docs.dapr.io/developing-ai/dapr-agents/dapr-agents-core-concepts/">core concepts</a></p>
+</div>
+
+<div class="entry" id="temporal-restate-ai">
+<h3>Temporal and Restate for agents <span class="tag">docs</span></h3>
+<p class="meta">Durable runtimes hosting agent SDKs</p>
+<p>Both now offer integrations for agent SDKs; Restate can cancel, pause, resume or restart a running agent.</p>
+<p><span class="label">Repeats:</span> <a href="#durable">durable workflows</a>, the strongest answers here to lost work and long waits. They don't give agent identity, and cancel doesn't cascade unless the code does it.</p>
+<p class="meta">Source: <a href="https://docs.restate.dev/ai">Restate AI</a>; <a href="https://temporal.io/solutions/ai">Temporal AI</a></p>
+</div>
+
+<div class="entry" id="acp">
+<h3>ACP (Agent Client Protocol) <span class="tag">docs</span></h3>
+<p class="meta">Editor-to-agent protocol</p>
+<p>Standardises how editors talk to coding agents, like LSP did for language servers.</p>
+<p><span class="label">Repeats:</span> a client-server UI protocol, not coordination. Its relevance is steering: the editor is the person's channel into a running agent.</p>
+<p class="meta">Source: <a href="https://agentclientprotocol.com/overview/introduction">ACP introduction</a></p>
+</div>
+
+<div class="entry" id="mcp">
+<h3>MCP (Model Context Protocol) <span class="tag">2026</span></h3>
+<p class="meta">Current revision 2026-07-28</p>
+<p>JSON-RPC between hosts, clients and tool servers, with an OAuth 2.1 authorization spec and an opt-in Tasks extension.</p>
+<p><span class="label">Repeats:</span> a <a href="#kqml">KQML facilitator</a> plus request and inform. Audience-bound tokens and no token passthrough are the OAuth form of the <a href="#confused-deputy">confused-deputy</a> defence. Missing: no agent acting as itself, no on-behalf-of chain, advisory cancel, and per-tool consent that doesn't scale to weeks.</p>
+<p class="meta">Source: <a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization">authorization spec</a>; <a href="https://modelcontextprotocol.io/extensions/tasks/overview">Tasks</a></p>
+</div>
+
+<div class="entry" id="agent-substrate">
+<h3>Agent Substrate <span class="tag">2026</span></h3>
+<p class="meta">Accepted to the CNCF at Sandbox level, 28 September 2026</p>
+<p>A runtime that maps many agents and their sandboxes onto a smaller pool of ready pods, snapshotting idle actors out and restoring them on wake.</p>
+<p><span class="label">Repeats:</span> <a href="#orleans-2014">virtual actors</a> at the infrastructure level, applied to whole sandboxes, and it uses the word "actor". It answers Lesse's first two problems almost word for word; messaging, supervision and identity are left to the layer above.</p>
+<p class="meta">Source: <a href="https://developer.nvidia.com/blog/agent-substrate-advancing-kubernetes-for-agents-at-scale/">NVIDIA post</a>; <a href="https://www.cncf.io/projects/agent-substrate/">CNCF page</a></p>
+</div>
+</section>
+
+<footer>Built from the research notes in <code>notes/</code>. Each entry's source link is the copy the notes checked or cite.</footer>
+</main>
+</body>
+</html>
