@@ -48,7 +48,9 @@
 <li><a href="#durable">Durable workflows</a></li>
 <li><a href="#shem">Shem</a></li>
 <li><a href="#mas">Multi-agent systems research</a></li>
+<li><a href="#tracing">Tracing and tamper-evident logs</a></li>
 <li><a href="#today">Today's frameworks and protocols</a></li>
+<li><a href="#start">Where this started</a></li>
 </ul>
 
 <section id="actors">
@@ -1146,6 +1148,32 @@
 </div>
 </section>
 
+<section id="tracing">
+<h2>Tracing and tamper-evident logs</h2>
+<p>For Lesse's monitoring problems: following work across agents, and logs no agent can rewrite. These were checked for the problems and solutions page rather than a topic note.</p>
+
+<div class="entry" id="dapper">
+<h3>Dapper, a Large-Scale Distributed Systems Tracing Infrastructure</h3>
+<p class="meta">Sigelman, Barroso, Burrows, Stephenson, Plakal, Beaver, Jaspan, Shanbhag; Google, 2010.</p>
+<p>Carry a trace id and parent span id on every request across process boundaries. The model OpenTelemetry tracing follows, and what "OTel tracing across agents" means in practice.</p>
+<p class="meta">Get it: <a href="https://research.google/pubs/dapper-a-large-scale-distributed-systems-tracing-infrastructure/">Google Research (free PDF)</a></p>
+</div>
+
+<div class="entry" id="crosby-wallach">
+<h3>Efficient Data Structures for Tamper-Evident Logging</h3>
+<p class="meta">Crosby and Wallach, USENIX Security 2009. <span class="tag">17 pages</span></p>
+<p>A history tree that lets an outside auditor check that a log only grew and that no past entry changed. The basis for traces an agent can't edit, its own or another's.</p>
+<p class="meta">Get it: <a href="https://static.usenix.org/event/sec09/tech/full_papers/crosby.pdf">USENIX (free PDF)</a></p>
+</div>
+
+<div class="entry" id="rfc9162">
+<h3>Certificate Transparency Version 2.0 (RFC 9162)</h3>
+<p class="meta">Laurie, Messeri, Stradling; IETF, December 2021.</p>
+<p>A public append-only Merkle log with proofs of inclusion and of consistency, run at internet scale. The working example of an audit log that the people it records can't quietly change.</p>
+<p class="meta">Get it: <a href="https://www.rfc-editor.org/rfc/rfc9162.html">RFC Editor</a></p>
+</div>
+</section>
+
 <section id="today">
 <h2>Today's frameworks and protocols</h2>
 <p>State as of 12 December 2026. The protocols rebuilt the FIPA envelope and task lifecycle; the durable runtimes rebuilt workflows and virtual actors; the agent SDKs are mostly agent loops with checkpointing. Almost none has supervision with restart policies, a durable per-agent mailbox, an agent identity apart from the user's, or a cancel that cascades down a tree.</p>
@@ -1239,6 +1267,24 @@
 <p class="meta">agentclientprotocol.com.</p>
 <p>LSP for coding agents: the editor as the human's channel into a running agent, which matters for steering. Not a coordination protocol.</p>
 <p class="meta">Get it: <a href="https://agentclientprotocol.com/overview/introduction">introduction (free)</a></p>
+</div>
+</section>
+
+<section id="start">
+<h2>Where this started</h2>
+
+<div class="entry" id="lesse-problems">
+<h3>The new set of problems for engineers to solve</h3>
+<p class="meta">Katelyn Lesse, X article, 25 October 2026. <span class="tag">5 min read (per X)</span> <span class="tag first">Read first</span></p>
+<p>The list of problems that systems of thousands of persistent agents run into: infrastructure, identity and access, security and isolation, monitoring and halting. Every one of them is a card on the <a href="mapping.html">problems and solutions page</a>.</p>
+<p class="meta">Get it: <a href="https://x.com/katelyn_lesse/status/2114542280535318557">x.com</a></p>
+</div>
+
+<div class="entry" id="lesse-sandboxing">
+<h3>Secure agents: architecture and sandboxing</h3>
+<p class="meta">Katelyn Lesse, blog, 13 September 2026.</p>
+<p>"Split the brain from the hands": harness, state and credentials outside the sandbox, credentials injected by an egress proxy, microVM isolation, logs and a kill switch the sandbox can't reach. The capability pattern, written for today's agents.</p>
+<p class="meta">Get it: <a href="https://www.katelynlesse.com/blog/secure-agents-architecture-and-sandboxing">katelynlesse.com</a></p>
 </div>
 </section>
 
