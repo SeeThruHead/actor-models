@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent problems and their classic solutions</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="index.html">Overview</a>
+  <a href="map.html">Prior-art map</a>
+  <a href="reading.html">Reading list</a>
+  <a href="mapping.html" aria-current="page">Problems and solutions</a>
+  <a href="path.html">Learning path</a>
+</nav>
+<main>
+<h1>Agent problems and their classic solutions</h1>
+<p>Each card takes one problem and gives the answer distributed systems already have for it, what that means for agents, and where to read about it. The first 18 problems are every one Katelyn Lesse names in <a href="https://x.com/katelyn_lesse/status/2114542280535318557">"The new set of problems for engineers to solve"</a> (25 October 2026), numbered as in <code>notes/lesse.md</code>. After them come the problems that turn up every day running a team of agents (a PM, a lead, workers, rooms).</p>
+<p>Some problems have a full classic answer. Some only have part of one, and the card says so.</p>
+
+<div class="box">
+<p><span class="label">The short version.</span> Most of these problems come down to five ideas:</p>
+<ul>
+<li>Treat each agent as an <strong>actor</strong>: an address, a mailbox and one message at a time.</li>
+<li>Put agents under <strong>supervisors</strong> that restart them or stop them from outside.</li>
+<li>Hand agents <strong>capabilities</strong>, narrowed to the task, instead of a login.</li>
+<li>Write every decision and message to a <strong>durable log</strong> before acting, with an idempotency key.</li>
+<li>Give anything that must be unique, such as a lead, a <strong>lease with a fencing token</strong>, so an old copy can't act.</li>
+</ul>
+</div>
+
+<h2 id="contents">Contents</h2>
+<ul class="toc">
+<li><a href="#infra">Infrastructure (1 to 3)</a></li>
+<li><a href="#identity">Identity and access (4 to 9)</a></li>
+<li><a href="#security">Security and isolation (10 to 14)</a></li>
+<li><a href="#monitoring">Monitoring and halting (15 to 18)</a></li>
+<li><a href="#daily">Running a team of agents</a></li>
+</ul>
+
+<section class="cards" id="infra">
+<h2>Infrastructure</h2>
+
+<div class="card" id="p1">
+<h3>1. Isolated, stateful, single-instance workloads</h3>
+<p class="meta">Lesse: Kubernetes "was designed for stateless, replicated apps or stable numbered sets of stateful pods. Agents are totally different."</p>
+<dl>
+<dt>Classic answer</dt>
+<dd>An agent is an actor: an address, private state, and a mailbox it handles one message at a time (Hewitt 1973, Agha 1986). Virtual actors, also called entities, add a stable id that the runtime places on some machine and routes messages to. Only one live copy exists per id (Orleans, Akka Cluster Sharding, Effect Cluster entities).</dd>
+<dt>For agents</dt>
+<dd>Address agents by id, not by host or pod. Let the runtime decide where each one runs and keep exactly one copy alive.</dd>
+<dt>Read</dt>
+<dd><a href="https://www.microsoft.com/en-us/research/wp-content/uploads/2016/02/Orleans-MSR-TR-2014-41.pdf">Orleans: Distributed Virtual Actors</a> (Bernstein et al., MSR tech report, 2014); <a href="https://doc.akka.io/libraries/akka-core/current/typed/cluster-sharding.html">Akka Cluster Sharding</a>; Effect Cluster <code>Entity</code> and <code>Sharding</code> (notes/durable-workflows.md); Agha, <cite>Actors</cite> (MIT Press, 1986).</dd>
+</dl>
+</div>
+
+<div class="card" id="p2">
+<h3>2. Long, arbitrary idle time</h3>
+<p class="meta">Lesse: agents "can go idle for arbitrary amounts of time between bits of work".</p>
+<dl>
+<dt>Classic answer</dt>
+<dd>Passivation. An idle actor is removed from memory, its state stays in storage, and the next message brings it back. Orleans collects grains that have been idle for 15 minutes by default, and Akka sharding passivates after 2 minutes. Durable timers and reminders wake an agent later at no cost while it sleeps (Orleans reminders, Temporal timers, Effect <code>DurableClock</code>).</dd>
+<dt>For agents</dt>
+<dd>An agent that waits on a person or a tool should not hold a process. Store its state, park it, and wake it on a message or a timer.</dd>
+<dt>Read</dt>
+<dd><a href="https://learn.microsoft.com/en-us/dotnet/orleans/grains/grain-lifecycle">Orleans grain lifecycle</a>; <a href="https://learn.microsoft.com/en-us/dotnet/orleans/grains/timers-and-reminders">Orleans timers and reminders</a>; <a href="https://docs.temporal.io/workflow-execution/timers-delays">Temporal timers</a>.</dd>
+</dl>
+</div>
+
+<div class="card" id="p3">
+<h3>3. Bursty and mixed demands</h3>
+<p class="meta">Lesse: "Some workloads need fast startup times, others need to avoid wasting compute, and others need crazy scale."</p>
+<dl>
+<dt>Classic answer</dt>
+<dd>Partly answered. Virtual actors separate an agent's identity from where it runs, so the runtime can rebalance shards across machines as load changes (Orleans placement strategies, Akka and Effect sharding). Erlang shows that cheap processes make one process per agent affordable (Armstrong 2003). Fast cold start for sandboxes is a newer problem: Lesse's own post recommends microVMs such as Firecracker.</dd>
+<dt>Read</dt>
+<dd><a href="https://learn.microsoft.com/en-us/dotnet/orleans/grains/grain-placement">Orleans grain placement</a>; <a href="https://erlang.org/download/armstrong_thesis_2003.pdf">Armstrong's thesis</a>; Lesse, <a href="https://www.katelynlesse.com/blog/secure-agents-architecture-and-sandboxing">"Secure agents: architecture and sandboxing"</a>.</dd>
+</dl>
+</div>
+</section>
+
+<section class="cards" id="identity">
+<h2>Identity and access</h2>
+
+<div class="card" id="p4">
+<h3>4. Which agent took this action</h3>
+<p class="meta">Lesse: "workload identity with short-lived certs rather than static keys".</p>
+<dl>
+<dt>Classic answer</dt>
+<dd>Attested workload identity. SPIFFE gives each workload an ID and a short-lived X.509 or JWT document, called an SVID, and SPIRE issues it only after checking where the workload runs. Proof-of-possession, through mTLS or DPoP, ties a token to a key so that a copied token can't be replayed. The IETF WIMSE draft for AI agents builds on exactly this.</dd>
+<dt>For agents</dt>
+<dd>Give each agent instance its own identity, renewed often, and never reuse it. That way the audit log names the agent, not a shared key.</dd>
+<dt>Read</dt>
+<dd><a href="https://spiffe.io/docs/latest/spiffe-about/spiffe-concepts/">SPIFFE concepts</a>; <a href="https://www.rfc-editor.org/rfc/rfc9449.html">RFC 9449 (DPoP)</a>; <a href="https://www.ietf.org/archive/id/draft-ietf-wimse-aims-01.html">draft-ietf-wimse-aims</a>.</dd>
+</dl>
+</div>
+
+<div class="card" id="p5">
+<h3>5. What an agent is allowed to do</h3>
+<dl>
+<dt>Classic answer</dt>
+<dd>Object capabilities and the principle of least authority. An agent can only affect what it holds an unforgeable reference to, and a reference only arrives by creation, by endowment from its parent, or by introduction from someone who holds both ends (Dennis and Van Horn 1966; Miller 2006, chapter 9). Attenuated tokens put the same idea on the network: each holder can add restrictions but never remove one (macaroons, Biscuit, UCAN).</dd>
+<dt>For agents</dt>
+<dd>When a lead spawns a worker, it hands over exactly the references the task needs, narrowed further, never its own login.</dd>
+<dt>Read</dt>
+<dd>Miller, <a href="https://papers.agoric.com/assets/pdf/papers/robust-composition.pdf">"Robust Composition"</a> (thesis, 2006); <a href="https://research.google/pubs/macaroons-cookies-with-contextual-caveats-for-decentralized-authorization-in-the-cloud/">Macaroons</a> (NDSS 2014); <a href="https://www.biscuitsec.org/">Biscuit</a>; <a href="https://github.com/ucan-wg/spec">UCAN</a>.</dd>
+</dl>
+</div>
+
+<div class="card" id="p6">
+<h3>6. Telling the agent apart from the human it acts for</h3>
+<dl>
+<dt>Classic answer</dt>
+<dd>Delegation instead of impersonation. OAuth Token Exchange (RFC 8693) issues a token whose <code>sub</code> is the human and whose <code>act</code> claim is the agent. Nested <code>act</code> claims record the chain of agents. The confused deputy (Hardy 1988) explains why the agent must carry authority with each request instead of using the human's ambient rights.</dd>
+<dt>Read</dt>
+<dd><a href="https://www.rfc-editor.org/rfc/rfc8693.html">RFC 8693</a>, sections 1.1 and 4.1; <a href="https://datatracker.ietf.org/doc/draft-oauth-ai-agents-on-behalf-of-user/">on-behalf-of agent draft</a> (expired); <a href="https://en.wikipedia.org/wiki/Confused_deputy_problem">the confused deputy</a>.</dd>
+</dl>
+</div>
+
+<div class="card" id="p7">
+<h3>7. Consent that lasts for weeks</h3>
+<p class="meta">Lesse: "If multiagent systems are working for weeks, how does the human meaningfully approve what their agent can do?"</p>
+<dl>
+<dt>Classic answer</dt>
+<dd>Partly answered, and still open. Macaroon third-party caveats make a token useless until a separate approval service vouches again, so consent can be checked again at each use. Durable workflows can wait weeks for an approval at no cost (Temporal signals, Effect <code>DurableDeferred</code>). The newest work ties consent to a goal rather than a scope string: OpenID's AAuth draft 00 (December 2026) has "missions", a description of what the agent intends that the person approves and that is logged. The IETF WIMSE draft says a click in an agent's UI is not authorization unless it is bound to a real grant, and that approval in the middle of a task is unsolved (section 10.8).</dd>
+<dt>Read</dt>
+<dd><a href="https://openid.net/specs/aauth-protocol-1_0.html">AAuth Protocol 1.0, draft 00</a>; <a href="https://www.ietf.org/archive/id/draft-ietf-wimse-aims-01.html">WIMSE AI draft, section 10.8</a>; Macaroons paper, third-party caveats.</dd>
+</dl>
+</div>
+
+<div class="card" id="p8">
+<h3>8. Agents acting with their own identity</h3>
+<dl>
+<dt>Classic answer</dt>
+<dd>Capability systems never needed a human behind every action. Authority is whatever references the agent was given, so an agent acting for itself is just an actor whose creator endowed it with references (Miller 2006). Workload identity (SPIFFE) names it, and capabilities (UCAN, Biscuit) say what it may do.</dd>
+<dt>Read</dt>
+<dd>Miller 2006, chapters 8 and 9; <a href="https://spiffe.io/docs/latest/spire-about/spire-concepts/">SPIRE concepts</a>.</dd>
+</dl>
+</div>
+
+<div class="card" id="p9">
+<h3>9. Should an agent trust another agent's request</h3>
+<p class="meta">Lesse: "how does an agent trust another agent that asked it for something?"</p>
+<dl>
+<dt>Classic answer</dt>
+<dd>Check the authority that comes with the request, not who is asking. A UCAN or Biscuit chain proves that the request traces back to a root you trust, with each hop narrowing it. In object-capability systems an introduction goes through a party that holds both references (OCapN third-party handoff). When agents may be wrong or lie, Byzantine fault tolerance says how many can fail before agreement breaks (Lamport, Shostak, Pease 1982; PBFT).</dd>
+<dt>Read</dt>
+<dd><a href="https://github.com/ucan-wg/delegation">UCAN delegation</a>; <a href="https://github.com/ocapn/ocapn/blob/main/draft-specifications/CapTP%20Specification.md">OCapN CapTP</a>; <a href="https://lamport.azurewebsites.net/pubs/byz.pdf">"The Byzantine Generals Problem"</a>.</dd>
+</dl>
+</div>
+</section>
+
+<section class="cards" id="security">
+<h2>Security and isolation</h2>
+
+<div class="card" id="p10">
+<h3>10. Hardening the software agents run on</h3>
+<dl>
+<dt>Classic answer</dt>
+<dd>Partly answered. Capability operating systems shrink what any one bug can reach: KeyKOS, EROS, and seL4, whose kernel has a machine-checked proof of correctness. Confinement means starting untrusted code with no references except the ones passed in (Hardened JavaScript compartments, WASI). The everyday version is Lesse's own recommendation: microVM sandboxes and egress closed by default.</dd>
+<dt>Read</dt>
+<dd><a href="https://sel4.systems/About/seL4-whitepaper.pdf">seL4 white paper</a>; <a href="https://docs.sel4.systems/Tutorials/capabilities.html">seL4 capabilities tutorial</a>; Lesse, <a href="https://www.katelynlesse.com/blog/secure-agents-architecture-and-sandboxing">sandboxing post</a>.</dd>
+</dl>
+</div>
+
+<div class="card" id="p11">
+<h3>11. Injected instructions spreading between agents</h3>
+<dl>
+<dt>Classic answer</dt>
+<dd>An injected instruction can only do harm with authority the agent holds, so least authority limits what it can do (Hardy; Miller). CaMeL (2025) applies this to LLMs: a privileged planner never reads untrusted data, and capabilities on each value decide which tools that value may reach. Defensive consistency says a shared service must stay correct for well-behaved clients even when one client is compromised (Miller 2006, chapter 5).</dd>
+<dt>Read</dt>
+<dd><a href="https://arxiv.org/abs/2503.18813">CaMeL, "Defeating Prompt Injections by Design"</a>; <a href="https://modelcontextprotocol.io/specification/draft/basic/security_best_practices">MCP security best practices</a> (token passthrough, confused deputy).</dd>
+</dl>
+</div>
+
+<div class="card" id="p12">
+<h3>12. Poisoned memory that later agents trust</h3>
+<dl>
+<dt>Classic answer</dt>
+<dd>Partly answered. With event sourcing, memory is an append-only log of facts, each one recording who wrote it and under what authority, so a poisoned entry can be traced and the state rebuilt without it (Fowler; Kreps, "The Log"). Byzantine-tolerant CRDTs merge shared state from replicas that may lie (Kleppmann 2022). Deciding whether a remembered instruction should be trusted is still open.</dd>
+<dt>Read</dt>
+<dd>Kreps, "The Log" (notes/sagas-es-cqrs.md); <a href="https://martin.kleppmann.com/papers/bft-crdt-papoc22.pdf">"Making CRDTs Byzantine Fault Tolerant"</a>.</dd>
+</dl>
+</div>
+
+<div class="card" id="p13">
+<h3>13. Blast radius of one compromised agent</h3>
+<dl>
+<dt>Classic answer</dt>
+<dd>Erlang isolation: processes share nothing, so one crashing or misbehaving cannot corrupt another, and links decide which others go down with it (Armstrong 2003). Capabilities make the radius readable, because an agent can only reach what it holds references to, and references spread only in the four ways Miller lists. Pony's reference capabilities rule out shared mutable state between actors at compile time.</dd>
+<dt>Read</dt>
+<dd><a href="https://erlang.org/download/armstrong_thesis_2003.pdf">Armstrong's thesis</a>, chapter 2; Miller 2006, chapter 9.2; Clebsch et al., "Deny Capabilities for Safe, Fast Actors" (2015).</dd>
+</dl>
+</div>
+
+<div class="card" id="p14">
+<h3>14. Strong isolation for actions</h3>
+<dl>
+<dt>Classic answer</dt>
+<dd>Keep the decider and the doer apart. Lesse's "split the brain from the hands" keeps the harness, state and credentials outside the sandbox and injects credentials through an egress proxy scoped to one destination. That is the capability pattern: the sandbox holds a placeholder, not authority. Confinement (seL4, WASI, Hardened JavaScript) is the long-studied form.</dd>
+<dt>Read</dt>
+<dd>Lesse, <a href="https://www.katelynlesse.com/blog/secure-agents-architecture-and-sandboxing">sandboxing post</a>; "Capability Myths Demolished" (Miller, Yee, Shapiro 2003), the confinement myth.</dd>
+</dl>
+</div>
+</section>
+
+<section class="cards" id="monitoring">
+<h2>Monitoring and halting</h2>
+
+<div class="card" id="p15">
+<h3>15. Tracing across agents</h3>
+<dl>
+<dt>Classic answer</dt>
+<dd>Distributed tracing: carry a trace id and a parent span id on every request across process boundaries (Google's Dapper, 2010, the model that OpenTelemetry tracing follows). Underneath it is Lamport's happened-before relation. Wall clocks from different agents can't order events, but ids carried on messages can. Vector clocks show which events were concurrent.</dd>
+<dt>Read</dt>
+<dd><a href="https://research.google/pubs/dapper-a-large-scale-distributed-systems-tracing-infrastructure/">Dapper</a> (Sigelman et al., 2010); <a href="https://lamport.azurewebsites.net/pubs/time-clocks.pdf">Lamport, "Time, Clocks, and the Ordering of Events"</a> (1978).</dd>
+</dl>
+</div>
+
+<div class="card" id="p16">
+<h3>16. Traces no agent can change</h3>
+<dl>
+<dt>Classic answer</dt>
+<dd>Tamper-evident logs. A hash chain or Merkle tree makes any edit to past entries detectable, and an outside auditor can check that the log only grew (Crosby and Wallach 2009; Certificate Transparency, RFC 9162). Put the log where the agent has no reference to it at all, which is Lesse's "somewhere the sandbox can't access".</dd>
+<dt>Read</dt>
+<dd><a href="https://static.usenix.org/event/sec09/tech/full_papers/crosby.pdf">Crosby and Wallach, "Efficient Data Structures for Tamper-Evident Logging"</a> (USENIX Security 2009, 17 pages); <a href="https://www.rfc-editor.org/rfc/rfc9162.html">RFC 9162</a>.</dd>
+</dl>
+</div>
+
+<div class="card" id="p17">
+<h3>17. A kill switch that stops everything and cuts off credentials</h3>
+<p class="meta">Lesse: kill switches "that truly stop the whole system at once and cut off its creds".</p>
+<dl>
+<dt>Classic answer</dt>
+<dd>Three classic pieces fit together:
+<ul>
+<li>Supervision trees: stopping a supervisor stops its whole subtree, each child gets a grace period and is then killed, and the stop comes from outside the thing being stopped (OTP).</li>
+<li>Revocation through a caretaker: every grant passes through a forwarder that the supervisor can disable (Miller 2006, chapter 9.3; seL4 <code>Revoke</code>).</li>
+<li>Short-lived credentials that are renewed in one place, so that stopping renewal is revocation (SPIFFE rotation).</li>
+</ul></dd>
+<dt>Read</dt>
+<dd><a href="https://raw.githubusercontent.com/erlang/otp/master/system/doc/design_principles/sup_princ.md">OTP Supervisor Behaviour</a> (shutdown); Miller 2006, chapter 9.3; <a href="https://github.com/ucan-wg/revocation">UCAN revocation</a>.</dd>
+</dl>
+</div>
+
+<div class="card" id="p18">
+<h3>18. Knowing when the system is going the wrong way</h3>
+<p class="meta">Lesse: "Well-intentioned persistence to solve a problem can look a lot like maliciousness".</p>
+<dl>
+<dt>Classic answer</dt>
+<dd>Mostly open. The classics give mechanical signals, not judgement:
+<ul>
+<li>OTP's maximum restart intensity escalates when a child keeps failing too often within a time window.</li>
+<li>Dead-letter channels collect messages that keep failing, for a person to look at (Hohpe and Woolf).</li>
+<li>FLP proves that a slow agent and a dead one can't always be told apart, so a watcher must be allowed to guess wrong.</li>
+<li>Monitoring each message against the protocol the agents agreed (multiparty session types) catches an agent that leaves the script.</li>
+</ul></dd>
+<dt>Read</dt>
+<dd><a href="https://raw.githubusercontent.com/erlang/otp/master/system/doc/design_principles/sup_princ.md">OTP, "Maximum Restart Intensity"</a>; <a href="https://www.enterpriseintegrationpatterns.com/patterns/messaging/DeadLetterChannel.html">Dead Letter Channel</a>; notes/process-calculi.md on run-time monitoring.</dd>
+</dl>
+</div>
+</section>
+
+<section class="cards" id="daily">
+<h2>Running a team of agents</h2>
+<p>These come from running a PM, a lead and workers who talk in rooms, not from Lesse's article.</p>
+
+<div class="card" id="s1">
+<h3>A PM or lead that is always available</h3>
+<dl>
+<dt>Classic answer</dt>
+<dd>Give the role a permanent child under a supervisor and a registered name. A restart gives it a new process, but the name stays the same, so messages still reach it (OTP restart types, registered names). To keep exactly one copy across machines, use a cluster singleton (Effect <code>Singleton</code>) or leader election (Raft, or ZooKeeper and Chubby as an election service). The lead's state lives in a log, so a new copy picks up every decision the old one committed (Raft log safety, event sourcing).</dd>
+<dt>Read</dt>
+<dd><a href="https://raft.github.io/raft.pdf">Raft paper</a>; <a href="https://learnyousomeerlang.com/supervisors">Learn You Some Erlang, Supervisors</a>; notes/durable-workflows.md (Effect Singleton).</dd>
+</dl>
+</div>
+
+<div class="card" id="s1b">
+<h3>A stale lead must not act</h3>
+<dl>
+<dt>Classic answer</dt>
+<dd>Leases plus fencing tokens. Authority is held for a bounded time and must be renewed (Gray and Cheriton 1989). Every grant carries a number that only goes up, the term in Raft or the ballot in Paxos, and every tool and worker rejects orders that carry an older number. A lead that was paused during a long model call and wakes up still thinking it is in charge then gets refused.</dd>
+<dt>Read</dt>
+<dd><a href="https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html">Kleppmann, "How to do distributed locking"</a>; <a href="https://web.eecs.umich.edu/~mosharaf/Readings/Leases.pdf">Gray and Cheriton, "Leases"</a>.</dd>
+</dl>
+</div>
+
+<div class="card" id="s2">
+<h3>Rooms: message order and shared state</h3>
+<dl>
+<dt>Classic answer</dt>
+<dd>Lamport clocks give every reader the same total order, with ties broken by agent id. Vector clocks show which messages were written without seeing each other. Shared plans that several agents edit merge without a lock when they are CRDTs (Shapiro et al. 2011; Automerge). CALM says which actions need coordination at all: monotonic ones, which only add, don't. A room is also a blackboard, the shared workspace that Hearsay-II's knowledge sources posted to (see the <a href="map.html">map</a>).</dd>
+<dt>Read</dt>
+<dd><a href="https://lamport.azurewebsites.net/pubs/time-clocks.pdf">Lamport 1978</a>; <a href="https://crdt.tech/">crdt.tech</a>; <a href="https://martin.kleppmann.com/2020/07/06/crdt-hard-parts-hydra.html">"CRDTs: The Hard Parts"</a>.</dd>
+</dl>
+</div>
+
+<div class="card" id="s3">
+<h3>Lost messages</h3>
+<dl>
+<dt>Classic answer</dt>
+<dd>Assume that delivery is not guaranteed (Armstrong 2003; Akka's at-most-once default). To fix it:
+<ul>
+<li>Persist each message before acknowledging it (Guaranteed Delivery).</li>
+<li>Save each decision and its outgoing messages in one write, then let a relay send them (transactional outbox).</li>
+<li>Resend until acknowledged, and deduplicate on the other side with an idempotency key (idempotent receiver, inbox table).</li>
+</ul>
+"Exactly once" in practice means at-least-once delivery plus deduplication. Effect Cluster's persisted mailbox and Shem's per-turn outbox are both built this way.</dd>
+<dt>Read</dt>
+<dd><a href="https://microservices.io/patterns/data/transactional-outbox.html">Transactional outbox</a>; <a href="https://www.enterpriseintegrationpatterns.com/patterns/messaging/GuaranteedMessaging.html">Guaranteed Delivery</a>; <a href="https://queue.acm.org/detail.cfm?id=2187821">Helland, "Idempotence Is Not a Medical Condition"</a>; <a href="https://doc.akka.io/libraries/akka-core/current/typed/reliable-delivery.html">Akka reliable delivery</a>.</dd>
+</dl>
+</div>
+
+<div class="card" id="s3b">
+<h3>Duplicate messages and retried tool calls</h3>
+<dl>
+<dt>Classic answer</dt>
+<dd>Record the result of each step, keyed by an idempotency key derived from the run and the step. A retry then returns the stored result instead of acting twice (Temporal activities, Effect <code>Activity.idempotencyKey</code>, Stripe's idempotency keys, Raft's client serial numbers).</dd>
+<dt>Read</dt>
+<dd><a href="https://stripe.com/blog/idempotency">Leach (Stripe), on idempotency keys (2017)</a>; <a href="https://docs.temporal.io/activities">Temporal activities</a>.</dd>
+</dl>
+</div>
+
+<div class="card" id="s3c">
+<h3>A multi-step task that half fails</h3>
+<dl>
+<dt>Classic answer</dt>
+<dd>A saga: each step has a compensation, and on failure the completed steps are undone in reverse order (Garcia-Molina and Salem 1987). The steps are either run by one orchestrator, which suits a lead, or arranged as a choreography of agents reacting to each other's events. Effect Workflow has this built in as <code>withCompensation</code>.</dd>
+<dt>Read</dt>
+<dd><a href="https://www.cs.cornell.edu/andru/cs711/2002fa/reading/sagas.pdf">Garcia-Molina and Salem, "Sagas"</a>; <a href="https://microservices.io/patterns/data/saga.html">Richardson, saga pattern</a>.</dd>
+</dl>
+</div>
+
+<div class="card" id="s4">
+<h3>Steering a running agent</h3>
+<dl>
+<dt>Classic answer</dt>
+<dd>Steering is a message, not a shared variable:
+<ul>
+<li>Temporal signals and updates deliver it durably into a running workflow, and queries read status without disturbing the agent (CQRS keeps commands and queries apart).</li>
+<li>OTP's <code>gen_statem</code> can postpone a message until the agent reaches a state where it is safe to handle.</li>
+<li>Orleans is turn-based by default: a steer waits for the current turn to finish unless reentrancy is turned on.</li>
+<li>Choreographies add a rule for teams: tell every agent whose next step depends on the change ("knowledge of choice").</li>
+</ul></dd>
+<dt>Read</dt>
+<dd><a href="https://docs.temporal.io/encyclopedia/workflow-message-passing">Temporal message passing</a>; <a href="https://raw.githubusercontent.com/erlang/otp/master/system/doc/design_principles/statem.md">OTP gen_statem</a>; notes/process-calculi.md.</dd>
+</dl>
+</div>
+
+<div class="card" id="s5">
+<h3>Stopping an agent, or a whole tree of them</h3>
+<dl>
+<dt>Classic answer</dt>
+<dd>An ordered shutdown:
+<ul>
+<li>Ask the agent to stop, give it a grace period to clean up, then kill it (OTP shutdown and <code>terminate</code>; Temporal cancellation, which needs long-running calls to heartbeat so they notice).</li>
+<li>Stop a whole team by stopping its supervisor. With <code>auto_shutdown</code>, a supervisor can also end the team once its significant children finish.</li>
+<li>Only whoever holds an agent's address can stop it, so guard the address (Hewitt; Armstrong's "name distribution problem").</li>
+</ul></dd>
+<dt>Read</dt>
+<dd><a href="https://raw.githubusercontent.com/erlang/otp/master/system/doc/design_principles/sup_princ.md">OTP Supervisor Behaviour</a>; <a href="https://docs.temporal.io/develop/typescript/cancellation">Temporal cancellation</a>.</dd>
+</dl>
+</div>
+
+<div class="card" id="s6">
+<h3>A worker that keeps crashing</h3>
+<dl>
+<dt>Classic answer</dt>
+<dd>Let it crash: the supervisor restarts the worker from a clean state instead of letting it limp on with bad state. A restart limit (so many restarts in so many seconds) escalates to the supervisor above rather than burning tokens in a loop (Armstrong 2003, sections 4.4 and 5.2; OTP).</dd>
+<dt>Read</dt>
+<dd><a href="https://erlang.org/download/armstrong_thesis_2003.pdf">Armstrong's thesis</a>; <a href="https://learnyousomeerlang.com/errors-and-processes">Learn You Some Erlang, Errors and Processes</a>.</dd>
+</dl>
+</div>
+
+<div class="card" id="s7">
+<h3>Upgrading an agent's code while it runs</h3>
+<dl>
+<dt>Classic answer</dt>
+<dd>Erlang keeps two versions of a module loaded at once and migrates state at a quiet point with <code>code_change</code>. Temporal versions workflow code so that old runs keep replaying correctly. Unison names code by its hash, so old agents keep running old code. Shem's open design (decision 409, December 2026) is newest code wins, and old state must decode under the new schema or fail loudly.</dd>
+<dt>Read</dt>
+<dd><a href="https://raw.githubusercontent.com/erlang/otp/master/system/doc/reference_manual/code_loading.md">OTP code loading</a>; notes/shem.md.</dd>
+</dl>
+</div>
+
+<div class="card" id="s8">
+<h3>Telling a slow agent from a dead one</h3>
+<dl>
+<dt>Classic answer</dt>
+<dd>In general you can't (Fischer, Lynch and Paterson 1985). Failure detectors make the guess explicit and tunable (Chandra and Toueg). Because a guess can be wrong, pair it with fencing, so that an agent wrongly declared dead can't act when it comes back.</dd>
+<dt>Read</dt>
+<dd>notes/consensus.md (FLP, failure detectors); <a href="https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html">Kleppmann on fencing</a>.</dd>
+</dl>
+</div>
+</section>
+
+<footer>Built from the notes in the actor-models repository (<code>notes/*.md</code>), December 2026. Every link here was opened while writing the notes or this page.</footer>
+</main>
+</body>
+</html>
