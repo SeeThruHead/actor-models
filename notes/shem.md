@@ -14,7 +14,8 @@ Built on tooling-platform's research, which this note reuses rather than repeats
 - `~/tmp/investigations/tooling-platform/aha-deck.html`, slide "Shem or plain Effect Cluster" (the side-by-side
   table and its speaker notes, built from the two files above).
 - `~/tmp/investigations/tooling-platform/notes-temporal-types.md` and `temporal-types.html`, section "Does it fall
-  out of Shem?" (code as an actor, Shem looked at for a "codebase actor").
+  out of Shem?" (code as an actor, Shem looked at for a "codebase actor"), and `check-temporal-types.md`, its
+  claim check.
 - `~/tmp/investigations/flue-golem-shem/report.html` (identifies Shem, and compares it with Golem and Flue).
 
 New here: Shem's repository has moved on since those notes (23 more commits, now at `45ce968`, 12 Dec 2026), and
@@ -119,7 +120,9 @@ the newer commits add an open ticket and a tentative design for deploying new co
   - A definition fingerprint (the JSON Schemas of constructor and methods) guards hosting: a type already hosted
     "from a different definition" is refused, as is a second implementation in one process "by another
     implementation", and a remote whose definition differs fails `Unavailable`
-    (`B/shem/src/shem/internal/launch.ts`, lines 305, 411-414, 450). Handler code is not fingerprinted, so a
+    (`B/shem/src/shem/internal/launch.ts`, lines 305, 411-414, 450). Both refusals happen at run time, when
+    hosting and when called; nothing in Shem compares a definition against stored state
+    (`check-temporal-types.md`, row on the Shem fingerprint, citing `shem-cluster.ts:343` and `:549`). Handler code is not fingerprinted, so a
     changed handler behind the same definition runs after a restart (`notes-aha-actors.md` section 1, with the
     in-process nuance from `check-aha.md`).
   - State migration is hand-written decode-old-fields code inside Shem's own harness (`notes-aha-actors.md`
