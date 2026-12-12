@@ -1025,7 +1025,7 @@
 <p class="meta">John De Goes, released at Effect Days, 10 December 2026; provisional preview</p>
 <p>Durable actors and stateless functions on Effect, with providers for memory, SQLite, Effect Cluster, Cloudflare and Golem. An actor turn is pure; side effects are function calls with idempotency keys.</p>
 <p><span class="label">For agents:</span> state and outbox are saved together each turn, so a crash between deciding and telling another agent can't lose or double a message: the <a href="#outbox">outbox</a> built into the actor. The agent loop is an actor whose steer, interrupt and wait-for-a-person are typed methods. Its claim to test: an agent system needs only two primitives, <a href="#actors">actors</a> plus <a href="#durable">durable execution</a>.</p>
-<p class="meta">Source: <a href="https://github.com/jdegoes/shem">repository and guide</a>; <a href="https://degoes.net/shem/">degoes.net/shem</a>; <a href="https://x.com/jdegoes/status/2131070764539601321">talk thread</a></p>
+<p class="meta">Source: <a href="https://github.com/jdegoes/shem">repository and guide</a>; <a href="https://degoes.net/shem/">degoes.net/shem</a>; <a href="https://x.com/jdegoes/status/2131070764539601321">talk thread</a>; builds on the tooling-platform spike's <a href="http://sthdev.chestnut-tegus.ts.net:8790/tooling-platform/temporal-types.html">code as an actor</a> and <a href="http://sthdev.chestnut-tegus.ts.net:8790/tooling-platform/aha-deck.html">Shem vs Effect Cluster</a> pages</p>
 </div>
 
 <div class="entry" id="shem-upgrade">
