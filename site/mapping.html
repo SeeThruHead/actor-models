@@ -60,11 +60,11 @@
 <p class="meta">Lesse: agents "can go idle for arbitrary amounts of time between bits of work".</p>
 <dl>
 <dt>Classic answer</dt>
-<dd>Passivation. An idle actor is removed from memory, its state stays in storage, and the next message brings it back. Orleans collects grains that have been idle for 15 minutes by default, and Akka sharding passivates after 2 minutes. Durable timers and reminders wake an agent later at no cost while it sleeps (Orleans reminders, Temporal timers, Effect <code>DurableClock</code>).</dd>
+<dd>Passivation. An idle actor is removed from memory, its state stays in storage, and the next message brings it back. Orleans collects grains that have been idle for 15 minutes by default, and Akka sharding passivates after 2 minutes. Durable timers and reminders wake an agent later at no cost while it sleeps (Orleans reminders, Temporal timers, Effect <code>DurableClock</code>). Agent Substrate, a CNCF Sandbox project since September 2026, applies the same idea to sandboxes. Many actors share a smaller pool of workers, and when an actor goes idle "it is snapshotted out of its sandbox" and restored on wake.</dd>
 <dt>For agents</dt>
 <dd>An agent that waits on a person or a tool should not hold a process. Store its state, park it, and wake it on a message or a timer.</dd>
 <dt>Read</dt>
-<dd><a href="https://learn.microsoft.com/en-us/dotnet/orleans/grains/grain-lifecycle">Orleans grain lifecycle</a>; <a href="https://learn.microsoft.com/en-us/dotnet/orleans/grains/timers-and-reminders">Orleans timers and reminders</a>; <a href="https://docs.temporal.io/workflow-execution/timers-delays">Temporal timers</a>.</dd>
+<dd><a href="https://learn.microsoft.com/en-us/dotnet/orleans/grains/grain-lifecycle">Orleans grain lifecycle</a>; <a href="https://learn.microsoft.com/en-us/dotnet/orleans/grains/timers-and-reminders">Orleans timers and reminders</a>; <a href="https://docs.temporal.io/workflow-execution/timers-delays">Temporal timers</a>; <a href="https://developer.nvidia.com/blog/agent-substrate-advancing-kubernetes-for-agents-at-scale/">NVIDIA on Agent Substrate</a>.</dd>
 </dl>
 </div>
 
@@ -88,7 +88,7 @@
 <p class="meta">Lesse: "workload identity with short-lived certs rather than static keys".</p>
 <dl>
 <dt>Classic answer</dt>
-<dd>Attested workload identity. SPIFFE gives each workload an ID and a short-lived X.509 or JWT document, called an SVID, and SPIRE issues it only after checking where the workload runs. Proof-of-possession, through mTLS or DPoP, ties a token to a key so that a copied token can't be replayed. The IETF WIMSE draft for AI agents builds on exactly this.</dd>
+<dd>Attested workload identity. SPIFFE gives each workload an ID and a short-lived X.509 or JWT document, called an SVID, and SPIRE issues it only after checking where the workload runs. Proof-of-possession, through mTLS or DPoP, ties a token to a key so that a copied token can't be replayed. The IETF WIMSE draft for AI agents builds on exactly this. Agent research had the same rule in 2002: under FIPA Agent Management, "each agent must register with an AMS in order to get a valid AID", where an AID is an agent identifier.</dd>
 <dt>For agents</dt>
 <dd>Give each agent instance its own identity, renewed often, and never reuse it. That way the audit log names the agent, not a shared key.</dd>
 <dt>Read</dt>
@@ -238,9 +238,10 @@
 <li>Supervision trees: stopping a supervisor stops its whole subtree, each child gets a grace period and is then killed, and the stop comes from outside the thing being stopped (OTP).</li>
 <li>Revocation through a caretaker: every grant passes through a forwarder that the supervisor can disable (Miller 2006, chapter 9.3; seL4 <code>Revoke</code>).</li>
 <li>Short-lived credentials that are renewed in one place, so that stopping renewal is revocation (SPIFFE rotation).</li>
+<li>Agent research specified the switch long ago. In Smith's 1980 contract net, a termination message ends a contract "and all of its outstanding subcontracts". FIPA's 2002 Agent Management System can order an agent to quit "and has the authority to forcibly enforce the function if such a request is ignored".</li>
 </ul></dd>
 <dt>Read</dt>
-<dd><a href="https://raw.githubusercontent.com/erlang/otp/master/system/doc/design_principles/sup_princ.md">OTP Supervisor Behaviour</a> (shutdown); Miller 2006, chapter 9.3; <a href="https://github.com/ucan-wg/revocation">UCAN revocation</a>.</dd>
+<dd><a href="https://raw.githubusercontent.com/erlang/otp/master/system/doc/design_principles/sup_princ.md">OTP Supervisor Behaviour</a> (shutdown); Miller 2006, chapter 9.3; <a href="https://github.com/ucan-wg/revocation">UCAN revocation</a>; <a href="https://www.reidgsmith.com/The_Contract_Net_Protocol_Dec-1980.pdf">Smith, "The Contract Net Protocol"</a> (1980); <a href="https://web.archive.org/web/2019id_/http://www.fipa.org/specs/fipa00023/SC00023K.pdf">FIPA Agent Management</a>.</dd>
 </dl>
 </div>
 
@@ -290,9 +291,9 @@
 <h3>Rooms: message order and shared state</h3>
 <dl>
 <dt>Classic answer</dt>
-<dd>Lamport clocks give every reader the same total order, with ties broken by agent id. Vector clocks show which messages were written without seeing each other. Shared plans that several agents edit merge without a lock when they are CRDTs (Shapiro et al. 2011; Automerge). CALM says which actions need coordination at all: monotonic ones, which only add, don't. A room is also a blackboard, the shared workspace that Hearsay-II's knowledge sources posted to (see the <a href="map.html">map</a>).</dd>
+<dd>Lamport clocks give every reader the same total order, with ties broken by agent id. Vector clocks show which messages were written without seeing each other. Shared plans that several agents edit merge without a lock when they are CRDTs (Shapiro et al. 2011; Automerge). CALM says which actions need coordination at all: monotonic ones, which only add, don't. A room is also a blackboard, the shared workspace that Hearsay-II's specialist modules read and wrote. The blackboard literature says the hard part is the control component, which decides who acts next. FIPA's message envelope threads conversations with <code>conversation-id</code> and <code>in-reply-to</code>, and <code>reply-by</code> puts the reply deadline in the message itself.</dd>
 <dt>Read</dt>
-<dd><a href="https://lamport.azurewebsites.net/pubs/time-clocks.pdf">Lamport 1978</a>; <a href="https://crdt.tech/">crdt.tech</a>; <a href="https://martin.kleppmann.com/2020/07/06/crdt-hard-parts-hydra.html">"CRDTs: The Hard Parts"</a>.</dd>
+<dd><a href="https://lamport.azurewebsites.net/pubs/time-clocks.pdf">Lamport 1978</a>; <a href="https://crdt.tech/">crdt.tech</a>; <a href="https://martin.kleppmann.com/2020/07/06/crdt-hard-parts-hydra.html">"CRDTs: The Hard Parts"</a>; Nii, <a href="https://ojs.aaai.org/aimagazine/index.php/aimagazine/article/view/537">"Blackboard Systems, Part One"</a> (AI Magazine, 1986); <a href="https://web.archive.org/web/2023id_/http://www.fipa.org/specs/fipa00061/SC00061G.pdf">FIPA ACL Message Structure</a>.</dd>
 </dl>
 </div>
 
@@ -357,6 +358,7 @@
 <li>Ask the agent to stop, give it a grace period to clean up, then kill it (OTP shutdown and <code>terminate</code>; Temporal cancellation, which needs long-running calls to heartbeat so they notice).</li>
 <li>Stop a whole team by stopping its supervisor. With <code>auto_shutdown</code>, a supervisor can also end the team once its significant children finish.</li>
 <li>Only whoever holds an agent's address can stop it, so guard the address (Hewitt; Armstrong's "name distribution problem").</li>
+<li>Cancel must reach sub-tasks. Smith's 1980 contract net did this. Today's A2A protocol makes cancel best effort and does not say it reaches sub-tasks (notes/agent-frameworks.md).</li>
 </ul></dd>
 <dt>Read</dt>
 <dd><a href="https://raw.githubusercontent.com/erlang/otp/master/system/doc/design_principles/sup_princ.md">OTP Supervisor Behaviour</a>; <a href="https://docs.temporal.io/develop/typescript/cancellation">Temporal cancellation</a>.</dd>
@@ -391,6 +393,10 @@
 <dt>Read</dt>
 <dd>notes/consensus.md (FLP, failure detectors); <a href="https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html">Kleppmann on fencing</a>.</dd>
 </dl>
+</div>
+
+<div class="box">
+<p><span class="label">Where today's frameworks stand.</span> The notes checked the current agent frameworks and protocols, including LangGraph, Microsoft Agent Framework, CrewAI, the OpenAI and Claude Agent SDKs, Google ADK, MCP and A2A. None of their docs describes an OTP-style supervisor with restart strategies, a durable inbox for each agent, or a credential that identifies the agent itself. Ray restarts actors up to a count but recovers no state. LangGraph and Google ADK both document that resuming can run a tool with side effects again. A2A's task states follow FIPA's agree, refuse, inform and failure replies closely, but duplicate detection is optional and cancel is best effort. Details and sources are in notes/agent-frameworks.md and on the <a href="map.html">map</a>.</p>
 </div>
 </section>
 
