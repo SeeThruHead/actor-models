@@ -1,6 +1,6 @@
 ---
 id: am-k3xa
-status: open
+status: closed
 deps: [am-4sc6, am-c0s5]
 links: []
 created: 2026-12-12T22:48:11Z

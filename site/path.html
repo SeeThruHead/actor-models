@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learning path: multi-agent coordination in evenings</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="index.html">Overview</a>
+  <a href="map.html">Prior-art map</a>
+  <a href="reading.html">Reading list</a>
+  <a href="mapping.html">Problems and solutions</a>
+  <a href="path.html" aria-current="page">Learning path</a>
+</nav>
+<main>
+<h1>Learning path</h1>
+<p>The <a href="reading.html">reading list</a> split into evenings, in order. Each evening is one sitting: a short paper or two, or a few chapters of a longer work, sized from the page counts in the research notes. Where a work's length was not checked, the evening takes only the sections the notes name. Each one says what it lets you do when running agents, with links to the problems it answers on <a href="mapping.html">Problems and solutions</a>.</p>
+<p>The phases build on each other, but each phase also stands alone. If you only have a week, do phases 1 and 2.</p>
+
+<h2 id="contents">Phases</h2>
+<ul class="toc">
+<li><a href="#phase1">1. Agents are actors (1 to 6)</a></li>
+<li><a href="#phase2">2. Messages that get lost or doubled (7 to 14)</a></li>
+<li><a href="#phase3">3. Leads, order and time (15 to 25)</a></li>
+<li><a href="#phase4">4. Authority and identity (26 to 35)</a></li>
+<li><a href="#phase5">5. Shared state and typed protocols (36 to 42)</a></li>
+<li><a href="#phase6">6. Durable agents in practice (43 to 49)</a></li>
+<li><a href="#phase7">7. What the agent field already tried (50 to 56)</a></li>
+<li><a href="#later">Later, when you need them</a></li>
+</ul>
+
+<section id="phase1">
+<h2>Phase 1: Agents are actors</h2>
+<p>An agent is an address, a mailbox and one message at a time, and something outside it decides when it restarts or stops.</p>
+
+<div class="entry" id="e1">
+<h3>1. What an actor is</h3>
+<p><span class="label">Read:</span> <a href="reading.html#hewitt-arxiv">Hewitt's overview</a>, the first pages and the history sections only; then <a href="reading.html#hewitt-1973">Hewitt, Bishop and Steiger 1973</a> (11 pages), skimming the PLANNER parts.</p>
+<p><span class="label">Unlocks:</span> addressing agents by id rather than by machine (<a href="mapping.html#p1">problem 1</a>), and the rule that only whoever holds an agent's address can steer or stop it (<a href="mapping.html#s4">steering</a>, <a href="mapping.html#s5">stopping</a>).</p>
+</div>
+
+<div class="entry" id="e2">
+<h3>2. Let it crash, the short version</h3>
+<p><span class="label">Read:</span> <a href="reading.html#armstrong-cacm">Armstrong's CACM article</a>; then <a href="reading.html#lyse">Learn You Some Erlang</a>, "Errors and Processes" and "Who Supervises The Supervisors?".</p>
+<p><span class="label">Unlocks:</span> links versus monitors (a worker that dies with its lead, a dashboard that only watches), and registered names so "the lead" survives a restart (<a href="mapping.html#s1">a PM that is always available</a>, <a href="mapping.html#s6">a worker that keeps crashing</a>).</p>
+</div>
+
+<div class="entry" id="e3">
+<h3>3. Armstrong's thesis, chapter 2</h3>
+<p><span class="label">Read:</span> <a href="reading.html#armstrong-thesis">Armstrong's thesis</a>, chapter 2 (the architecture and the philosophy behind it). Skip chapter 3, the Erlang tutorial.</p>
+<p><span class="label">Unlocks:</span> why messages must be asynchronous (a lead blocked on a worker inherits its hang), why you never know a message arrived without an acknowledgement (<a href="mapping.html#s3">lost messages</a>), and names as capabilities (<a href="mapping.html#p13">blast radius</a>).</p>
+</div>
+
+<div class="entry" id="e4">
+<h3>4. Armstrong's thesis, chapters 4 and 5</h3>
+<p><span class="label">Read:</span> <a href="reading.html#armstrong-thesis">Armstrong's thesis</a>, chapter 4 (let it crash) and chapter 5 (supervision: try a task, and if it fails, try a simpler one).</p>
+<p><span class="label">Unlocks:</span> a worker that is confused or looping stops and is restarted clean instead of patching itself mid-task, and the PM, lead, worker tree as a supervision hierarchy (<a href="mapping.html#s6">a worker that keeps crashing</a>, <a href="mapping.html#p3">bursty demands</a>).</p>
+</div>
+
+<div class="entry" id="e5">
+<h3>5. OTP: supervisors, gen_server, gen_statem</h3>
+<p><span class="label">Read:</span> <a href="reading.html#otp-design">OTP Design Principles</a>: Supervisor Behaviour in full, then gen_server, then gen_statem.</p>
+<p><span class="label">Unlocks:</span> restart intensity as the crash-loop guard (<a href="mapping.html#s6">crashing worker</a>, <a href="mapping.html#p18">going the wrong way</a>), shutdown as "ask, wait, then kill" (<a href="mapping.html#s5">stopping</a>, <a href="mapping.html#p17">kill switch</a>), and postpone for holding a steering message until a safe point (<a href="mapping.html#s4">steering</a>).</p>
+</div>
+
+<div class="entry" id="e6">
+<h3>6. Agha's actors, chapters 1 to 3</h3>
+<p><span class="label">Read:</span> <a href="reading.html#agha-actors">Agha, Actors</a>, chapters 1 to 3 (the thesis copy on MIT DSpace is free).</p>
+<p><span class="label">Unlocks:</span> send, create and become as the minimum an agent runtime needs, and a lead spawning workers at run time and handing out their addresses (<a href="mapping.html#p1">problem 1</a>).</p>
+</div>
+</section>
+
+<section id="phase2">
+<h2>Phase 2: Messages that get lost or doubled</h2>
+<p>Idle agents, lost messages, duplicate messages and half-finished tasks. These are the problems that bite every day.</p>
+
+<div class="entry" id="e7">
+<h3>7. Virtual actors</h3>
+<p><span class="label">Read:</span> <a href="reading.html#orleans-2014">The Orleans report</a> (13 pages).</p>
+<p><span class="label">Unlocks:</span> agents that always exist as an address and are loaded only when a message arrives (<a href="mapping.html#p1">problem 1</a>, <a href="mapping.html#p2">long idle time</a>), and the warning that delivery is at least once, so handlers must ignore repeats (<a href="mapping.html#s3b">duplicate messages</a>).</p>
+</div>
+
+<div class="entry" id="e8">
+<h3>8. Why messages get lost, and sleeping safely</h3>
+<p><span class="label">Read:</span> <a href="reading.html#akka-delivery">Akka, Message Delivery Reliability</a>; then <a href="reading.html#akka-sharding">Akka, Cluster Sharding</a>, the Passivation section closely.</p>
+<p><span class="label">Unlocks:</span> knowing the base guarantee is at most once (<a href="mapping.html#s3">lost messages</a>), and putting an idle agent to sleep while buffering messages for its next incarnation (<a href="mapping.html#p2">long idle time</a>).</p>
+</div>
+
+<div class="entry" id="e9">
+<h3>9. One writer, reminders, work pulling</h3>
+<p><span class="label">Read:</span> <a href="reading.html#akka-persistence">Akka, Event Sourcing</a> (the single-writer section); <a href="reading.html#orleans-docs">Orleans grain lifecycle, timers and reminders</a>; <a href="reading.html#akka-reliable-delivery">Akka, Reliable delivery</a>.</p>
+<p><span class="label">Unlocks:</span> two copies of one agent must never write the same history (<a href="mapping.html#s1b">a stale lead</a>), "wake this agent tomorrow" (<a href="mapping.html#p2">idle time</a>), and a pool of workers that pull tickets instead of being swamped (<a href="mapping.html#s3">lost messages</a>).</p>
+</div>
+
+<div class="entry" id="e10">
+<h3>10. Helland: entities and idempotence</h3>
+<p><span class="label">Read:</span> <a href="reading.html#helland-life-beyond">Life beyond Distributed Transactions</a> (10 pages); <a href="reading.html#helland-idempotence">Idempotence Is Not a Medical Condition</a>.</p>
+<p><span class="label">Unlocks:</span> the design rule for agent state: nothing atomic across two agents, every message may arrive twice, and each agent remembers per sender what it handled (<a href="mapping.html#s3">lost messages</a>, <a href="mapping.html#s3b">duplicates</a>).</p>
+</div>
+
+<div class="entry" id="e11">
+<h3>11. Outbox, inbox and dead letters</h3>
+<p><span class="label">Read:</span> <a href="reading.html#outbox">Richardson's outbox and idempotent consumer pages</a>; <a href="reading.html#eip-patterns">the three Enterprise Integration Patterns pages</a>; <a href="reading.html#stripe-idempotency">Stripe on idempotency keys</a>.</p>
+<p><span class="label">Unlocks:</span> the concrete build for "nothing an agent sends is lost": write it to the agent's own store, a courier delivers with retries, the receiver keeps an inbox of ids, and undeliverable messages are parked where someone looks (<a href="mapping.html#s3">lost messages</a>, <a href="mapping.html#s3b">duplicates</a>, <a href="mapping.html#p18">going the wrong way</a>).</p>
+</div>
+
+<div class="entry" id="e12">
+<h3>12. Sagas</h3>
+<p><span class="label">Read:</span> <a href="reading.html#sagas-paper">Garcia-Molina and Salem, Sagas</a> (20 pages); <a href="reading.html#saga-pattern">Richardson's saga pattern page</a>.</p>
+<p><span class="label">Unlocks:</span> a named undo next to every step with an outside effect, run in reverse when a worker half-fails, and orchestration (a lead) versus choreography (agents reacting in a room) (<a href="mapping.html#s3c">a multi-step task that half fails</a>).</p>
+</div>
+
+<div class="entry" id="e13">
+<h3>13. Distributed sagas, event sourcing, CQRS</h3>
+<p><span class="label">Watch and read:</span> <a href="reading.html#mccaffrey-sagas">McCaffrey, Distributed Sagas</a> (45 minutes); then Fowler on <a href="reading.html#fowler-es">Event Sourcing</a> and <a href="reading.html#fowler-cqrs">CQRS</a>.</p>
+<p><span class="label">Unlocks:</span> compensations that are safe to retry (<a href="mapping.html#s3c">half-failed tasks</a>), an agent rebuilt by replaying its log, and steering as a durable command while status checks stay read-only (<a href="mapping.html#s4">steering</a>).</p>
+</div>
+
+<div class="entry" id="e14">
+<h3>14. The log</h3>
+<p><span class="label">Read:</span> <a href="reading.html#kreps-log">Kreps, The Log</a>; <a href="reading.html#kafka-eos">Narkhede on Kafka's exactly-once</a>.</p>
+<p><span class="label">Unlocks:</span> the log is the agent (replay to recover, copy to fail over), model outputs recorded as inputs, and "exactly once" read as at-least-once plus de-duplication (<a href="mapping.html#s3b">duplicates</a>, <a href="mapping.html#p12">poisoned memory</a>).</p>
+</div>
+</section>
+
+<section id="phase3">
+<h2>Phase 3: Leads, order and time</h2>
+<p>Who is in charge, what happened in what order, and how to keep a replaced lead from acting.</p>
+
+<div class="entry" id="e15">
+<h3>15. Clocks</h3>
+<p><span class="label">Read:</span> <a href="reading.html#lamport-clocks">Lamport, Time, Clocks</a> (8 pages); <a href="reading.html#vector-clocks">Mattern on vector clocks</a> (15 pages).</p>
+<p><span class="label">Unlocks:</span> ordering a room's messages by causality rather than wall clocks, and spotting two agents editing one plan at once (<a href="mapping.html#s2">rooms</a>, <a href="mapping.html#p15">tracing across agents</a>).</p>
+</div>
+
+<div class="entry" id="e16">
+<h3>16. FLP, then Raft up to safety</h3>
+<p><span class="label">Read:</span> <a href="reading.html#flp">FLP</a> (9 pages) for the result, the proof optional; then <a href="reading.html#raft">the Raft paper</a> up to and including section 5 (terms, election, log replication, safety).</p>
+<p><span class="label">Unlocks:</span> accepting that a slow agent and a dead one look the same (<a href="mapping.html#s8">slow or dead</a>), terms that make an old lead step down, and randomized timeouts for standby PMs (<a href="mapping.html#s1">a PM that is always available</a>).</p>
+</div>
+
+<div class="entry" id="e17">
+<h3>17. Raft to the end, then fencing</h3>
+<p><span class="label">Read:</span> <a href="reading.html#raft">Raft</a> sections 6 to 8 (membership, compaction, clients); <a href="reading.html#kleppmann-locking">Kleppmann, How to do distributed locking</a>; <a href="reading.html#leases">Gray and Cheriton, Leases</a> (9 pages).</p>
+<p><span class="label">Unlocks:</span> fencing tokens so a lead that paused past its lease cannot overwrite its successor (<a href="mapping.html#s1b">a stale lead must not act</a>), and client serial numbers so a retried command applies once (<a href="mapping.html#s3b">duplicates</a>).</p>
+</div>
+
+<div class="entry" id="e18">
+<h3>18. DDIA, chapter 8</h3>
+<p><span class="label">Read:</span> <a href="reading.html#ddia">Designing Data-Intensive Applications</a>, chapter 8 of the 1st edition, "The Trouble with Distributed Systems".</p>
+<p><span class="label">Unlocks:</span> unreliable networks and clocks, process pauses and fencing in engineering terms (<a href="mapping.html#s8">slow or dead</a>, <a href="mapping.html#s1b">stale lead</a>).</p>
+</div>
+
+<div class="entry" id="e19">
+<h3>19. DDIA, chapter 9</h3>
+<p><span class="label">Read:</span> <a href="reading.html#ddia">Designing Data-Intensive Applications</a>, chapter 9 of the 1st edition, "Consistency and Consensus".</p>
+<p><span class="label">Unlocks:</span> linearizability, ordering and consensus, and which agent actions actually need them (<a href="mapping.html#s1">always-available PM</a>, <a href="mapping.html#s2">rooms</a>).</p>
+</div>
+
+<div class="entry" id="e20">
+<h3>20. Chubby</h3>
+<p><span class="label">Read:</span> <a href="reading.html#chubby">Burrows, The Chubby lock service</a> (16 pages), section 2.4 on sequencers closely.</p>
+<p><span class="label">Unlocks:</span> one small coordination service for "who is the lead" and "who holds this ticket" instead of every agent running consensus (<a href="mapping.html#s1">always-available PM</a>, <a href="mapping.html#s1b">stale lead</a>).</p>
+</div>
+
+<div class="entry" id="e21">
+<h3>21. ZooKeeper</h3>
+<p><span class="label">Read:</span> <a href="reading.html#zookeeper">ZooKeeper</a> (14 pages).</p>
+<p><span class="label">Unlocks:</span> ephemeral nodes as agent presence, a fair queue of standby PMs, and watches for "tell me when the lead changes" (<a href="mapping.html#s1">always-available PM</a>, <a href="mapping.html#s8">slow or dead</a>).</p>
+</div>
+
+<div class="entry" id="e22">
+<h3>22. Paxos Made Simple</h3>
+<p><span class="label">Read:</span> <a href="reading.html#paxos-simple">Paxos Made Simple</a> (14 pages).</p>
+<p><span class="label">Unlocks:</span> every PM decision carries its ballot or term, and a majority quorum means a split team can never decide twice (<a href="mapping.html#s1b">stale lead</a>).</p>
+</div>
+
+<div class="entry" id="e23">
+<h3>23. Paxos Made Live</h3>
+<p><span class="label">Read:</span> <a href="reading.html#paxos-live">Paxos Made Live</a> (16 pages).</p>
+<p><span class="label">Unlocks:</span> what goes wrong when you actually run a consensus-backed coordination service (<a href="mapping.html#s1">always-available PM</a>).</p>
+</div>
+
+<div class="entry" id="e24">
+<h3>24. CAP, and agents that lie</h3>
+<p><span class="label">Read:</span> <a href="reading.html#cap">CAP Twelve Years Later and Kleppmann's CP or AP post</a>; then <a href="reading.html#byzantine">The Byzantine Generals Problem</a> (20 pages), the sections on oral and signed messages.</p>
+<p><span class="label">Unlocks:</span> deciding per action whether an agent waits for the PM or keeps working when cut off, and not trusting one agent's report for an important decision (<a href="mapping.html#p9">trusting another agent's request</a>).</p>
+</div>
+
+<div class="entry" id="e25">
+<h3>25. Write a spec: TLA+ Part I, first half</h3>
+<p><span class="label">Read:</span> <a href="reading.html#tla-book">Specifying Systems</a>, chapters 1 to 4 of Part I (Part I is the first seven chapters, 83 pages).</p>
+<p><span class="label">Unlocks:</span> the start of checking a coordination rule before building it. Finish Part I and write the spec in <a href="#e56">evening 56</a>.</p>
+</div>
+</section>
+
+<section id="phase4">
+<h2>Phase 4: Authority and identity</h2>
+<p>Whose authority an agent uses, how small it can be, how it is handed on and how it is taken back.</p>
+
+<div class="entry" id="e26">
+<h3>26. The confused deputy and the myths</h3>
+<p><span class="label">Read:</span> <a href="reading.html#hardy-deputy">Hardy, The Confused Deputy</a> with Miller's essay; <a href="reading.html#caps-myths">Capability Myths Demolished</a> (15 pages).</p>
+<p><span class="label">Unlocks:</span> seeing a tool-calling agent with a user's token as a confused deputy, and answers to "we already have RBAC" and "you can't revoke a capability" (<a href="mapping.html#p6">agent versus human</a>, <a href="mapping.html#p11">injected instructions</a>, <a href="mapping.html#p14">strong isolation</a>).</p>
+</div>
+
+<div class="entry" id="e27">
+<h3>27. Paradigm Regained</h3>
+<p><span class="label">Read:</span> <a href="reading.html#paradigm-regained">Miller and Shapiro, Paradigm Regained</a> (20 pages).</p>
+<p><span class="label">Unlocks:</span> the capability model explained, with revocation and confinement (<a href="mapping.html#p5">what an agent may do</a>, <a href="mapping.html#p13">blast radius</a>).</p>
+</div>
+
+<div class="entry" id="e28">
+<h3>28. Robust Composition, chapters 2 and 3</h3>
+<p><span class="label">Read:</span> <a href="reading.html#robust-composition">Miller, Robust Composition</a>, chapters 2 and 3.</p>
+<p><span class="label">Unlocks:</span> excess authority as the root of abuse: a lead spawning a worker hands it only what the task needs, not its own login (<a href="mapping.html#p5">what an agent may do</a>).</p>
+</div>
+
+<div class="entry" id="e29">
+<h3>29. Robust Composition, chapters 8 and 9</h3>
+<p><span class="label">Read:</span> <a href="reading.html#robust-composition">Robust Composition</a>, chapter 8 (permission and authority) and chapter 9 (how references spread, and revocation through a forwarder).</p>
+<p><span class="label">Unlocks:</span> an audit model for which agent can reach which tool, and every grant behind a revocable forwarder the supervisor holds (<a href="mapping.html#p8">agents with their own identity</a>, <a href="mapping.html#p13">blast radius</a>, <a href="mapping.html#p17">kill switch</a>).</p>
+</div>
+
+<div class="entry" id="e30">
+<h3>30. Least authority, and capabilities as ordinary code</h3>
+<p><span class="label">Read:</span> <a href="reading.html#robust-composition">Robust Composition</a>, chapter 21; <a href="reading.html#spritely">The Heart of Spritely</a>, chapter 2 (pages 2 to 8).</p>
+<p><span class="label">Unlocks:</span> least authority at every scale, and the logged revocable proxy: accountability and a kill switch in one pattern (<a href="mapping.html#p4">which agent acted</a>, <a href="mapping.html#p17">kill switch</a>).</p>
+</div>
+
+<div class="entry" id="e31">
+<h3>31. Sandboxes and pipelining</h3>
+<p><span class="label">Read:</span> <a href="reading.html#hardened-js">Hardened JavaScript docs</a>; <a href="reading.html#capnproto">Cap'n Proto RPC page</a>.</p>
+<p><span class="label">Unlocks:</span> running code a model wrote in a compartment with only the handles it needs (<a href="mapping.html#p14">strong isolation</a>), and a lead introducing two workers directly (<a href="mapping.html#p9">agent-to-agent trust</a>).</p>
+</div>
+
+<div class="entry" id="e32">
+<h3>32. Macaroons</h3>
+<p><span class="label">Read:</span> <a href="reading.html#macaroons">Macaroons</a> (16 pages).</p>
+<p><span class="label">Unlocks:</span> narrowing a token down the agent tree with no auth server call, and consent the user can stop issuing at any time (<a href="mapping.html#p5">what an agent may do</a>, <a href="mapping.html#p7">consent that lasts weeks</a>).</p>
+</div>
+
+<div class="entry" id="e33">
+<h3>33. Workload identity and token exchange</h3>
+<p><span class="label">Read:</span> <a href="reading.html#spiffe">SPIFFE and SPIRE concepts</a>; <a href="reading.html#rfc8693">RFC 8693</a>, sections 1.1 and 4.1.</p>
+<p><span class="label">Unlocks:</span> identifying an agent without a secret in its prompt (<a href="mapping.html#p4">which agent acted</a>, <a href="mapping.html#p8">own identity</a>), and delegation tokens that show it was the agent, not the human (<a href="mapping.html#p6">agent versus human</a>).</p>
+</div>
+
+<div class="entry" id="e34">
+<h3>34. The agent drafts</h3>
+<p><span class="label">Read:</span> <a href="reading.html#wimse-aims">draft-ietf-wimse-aims</a>, section 10; <a href="reading.html#aauth">AAuth</a>, sections 4.5.1 and 8 (missions).</p>
+<p><span class="label">Unlocks:</span> where the standards stand on consent scoped to a goal, and what they admit is unsolved (<a href="mapping.html#p7">consent that lasts weeks</a>).</p>
+</div>
+
+<div class="entry" id="e35">
+<h3>35. CaMeL</h3>
+<p><span class="label">Read:</span> <a href="reading.html#camel">Defeating Prompt Injections by Design</a>, the main paper (the front part; skip the appendices).</p>
+<p><span class="label">Unlocks:</span> keeping authority decisions out of the model, and checking tool calls against labels carried with each value (<a href="mapping.html#p11">injected instructions</a>).</p>
+</div>
+</section>
+
+<section id="phase5">
+<h2>Phase 5: Shared state and typed protocols</h2>
+<p>State several agents edit at once, which actions need a coordinator, and protocols precise enough to check.</p>
+
+<div class="entry" id="e36">
+<h3>36. Local-first</h3>
+<p><span class="label">Read:</span> <a href="reading.html#crdt-tech">crdt.tech</a>, the About page; <a href="reading.html#local-first">Local-first software</a> (25 pages).</p>
+<p><span class="label">Unlocks:</span> each agent keeps its own durable copy, works while cut off from the PM or room server, and syncs later without losing anything (<a href="mapping.html#s2">rooms and shared state</a>).</p>
+</div>
+
+<div class="entry" id="e37">
+<h3>37. Keeping CALM, and the hard parts</h3>
+<p><span class="label">Read and watch:</span> <a href="reading.html#keeping-calm">Keeping CALM</a> (9 pages); <a href="reading.html#crdt-hard-parts">Kleppmann, CRDTs: The Hard Parts</a>.</p>
+<p><span class="label">Unlocks:</span> sorting each agent action into "merges freely" or "needs a coordinator", and knowing where naive CRDTs go wrong (<a href="mapping.html#s2">rooms and shared state</a>).</p>
+</div>
+
+<div class="entry" id="e38">
+<h3>38. CRDTs properly</h3>
+<p><span class="label">Read:</span> <a href="reading.html#shapiro-crdts">Shapiro et al.</a>, the introduction and catalogue; <a href="reading.html#json-crdt">Kleppmann and Beresford, JSON CRDT</a> (17 pages).</p>
+<p><span class="label">Unlocks:</span> shared plans that agents edit concurrently with defined results, and knowing that "one owner per ticket" still needs consensus (<a href="mapping.html#s2">rooms and shared state</a>).</p>
+</div>
+
+<div class="entry" id="e39">
+<h3>39. Try it</h3>
+<p><span class="label">Do:</span> put a shared agent plan in <a href="reading.html#automerge">Automerge or Yjs</a> and have two agents edit it at once.</p>
+<p><span class="label">Unlocks:</span> a feel for merge behaviour and history before committing to a store (<a href="mapping.html#s2">rooms and shared state</a>).</p>
+</div>
+
+<div class="entry" id="e40">
+<h3>40. CSP</h3>
+<p><span class="label">Read:</span> <a href="reading.html#go-patterns">Pike, Go Concurrency Patterns, and Share Memory By Communicating</a>; <a href="reading.html#hoare-csp">Hoare's 1978 CSP paper</a> (12 pages).</p>
+<p><span class="label">Unlocks:</span> a timeout on waiting for a worker and a quit channel to stop one cleanly (<a href="mapping.html#s5">stopping</a>, <a href="mapping.html#s8">slow or dead</a>), and deadlock as a precise property.</p>
+</div>
+
+<div class="entry" id="e41">
+<h3>41. Multiparty session types</h3>
+<p><span class="label">Read:</span> <a href="reading.html#gentle-mpst">A Very Gentle Introduction to Multiparty Session Types</a> (22 pages).</p>
+<p><span class="label">Unlocks:</span> writing the PM, lead and worker conversation once and checking each agent's messages against its part at run time (<a href="mapping.html#p18">going the wrong way</a>, <a href="mapping.html#s4">steering</a>).</p>
+</div>
+
+<div class="entry" id="e42">
+<h3>42. The pi-calculus</h3>
+<p><span class="label">Read:</span> start <a href="reading.html#milner-pi">Milner, Communicating and Mobile Systems</a>. Its length was not checked; take it over more evenings if it needs them, or move on to <a href="reading.html#montesi-choreographies">Montesi's Introduction to Choreographies</a> if typed protocols are your direction.</p>
+<p><span class="label">Unlocks:</span> handing a worker a private reply channel as handing it a capability, and steering a team so everyone whose next step depends on a change is told (<a href="mapping.html#s4">steering</a>, <a href="mapping.html#p13">blast radius</a>).</p>
+</div>
+</section>
+
+<section id="phase6">
+<h2>Phase 6: Durable agents in practice</h2>
+<p>The classics packaged as runtimes, ending in Shane's own stack and in Shem.</p>
+
+<div class="entry" id="e43">
+<h3>43. Temporal: durable execution</h3>
+<p><span class="label">Read:</span> <a href="reading.html#temporal-docs">Temporal docs</a>: workflow execution, event history, workflow definition (determinism), activities.</p>
+<p><span class="label">Unlocks:</span> an agent run that survives restarts without re-calling the model or re-sending the email (<a href="mapping.html#s3c">half-failed tasks</a>, <a href="mapping.html#s3b">duplicates</a>).</p>
+</div>
+
+<div class="entry" id="e44">
+<h3>44. Temporal: signals, timers, cancellation</h3>
+<p><span class="label">Read:</span> <a href="reading.html#temporal-docs">Temporal docs</a>: message passing, timers, cancellation, Continue-As-New.</p>
+<p><span class="label">Unlocks:</span> steering as an update, stopping as a cancellation with cleanup, waiting weeks for consent at no cost, and a PM that runs for months (<a href="mapping.html#s4">steering</a>, <a href="mapping.html#s5">stopping</a>, <a href="mapping.html#p2">idle time</a>, <a href="mapping.html#p7">consent</a>).</p>
+</div>
+
+<div class="entry" id="e45">
+<h3>45. Effect Workflow</h3>
+<p><span class="label">Read:</span> <a href="reading.html#effect-workflow">Effect Workflow</a> module docs: <code>Workflow.ts</code>, <code>Activity.ts</code>, <code>DurableDeferred.ts</code>, <code>DurableClock.ts</code>, <code>DurableQueue.ts</code>.</p>
+<p><span class="label">Unlocks:</span> the same answers in Shane's own stack: compensations, idempotency keys, deferreds for steering and consent, interrupt for stopping (<a href="mapping.html#s3c">half-failed tasks</a>, <a href="mapping.html#s4">steering</a>, <a href="mapping.html#s5">stopping</a>).</p>
+</div>
+
+<div class="entry" id="e46">
+<h3>46. Effect Cluster</h3>
+<p><span class="label">Read:</span> <a href="reading.html#effect-cluster">Effect Cluster</a> module docs: <code>Entity.ts</code>, <code>Sharding.ts</code>, <code>MessageStorage.ts</code>, <code>ClusterSchema.ts</code>, <code>Singleton.ts</code>.</p>
+<p><span class="label">Unlocks:</span> an entity per agent with a persisted mailbox that moves between machines, and a singleton for exactly one PM (<a href="mapping.html#p1">problem 1</a>, <a href="mapping.html#s1">always-available PM</a>, <a href="mapping.html#s3">lost messages</a>).</p>
+</div>
+
+<div class="entry" id="e47">
+<h3>47. Restate sessions and the Durable Functions paper</h3>
+<p><span class="label">Read:</span> <a href="reading.html#restate-sessions">Restate's durable sessions page</a>; <a href="reading.html#durable-functions-paper">Durable Functions: Semantics for Stateful Serverless</a>, sections 1 to 3.</p>
+<p><span class="label">Unlocks:</span> a control mailbox separate from the busy worker, so you can steer a turn while it runs (<a href="mapping.html#s4">steering</a>), and why replay gives the same result as a run that never crashed.</p>
+</div>
+
+<div class="entry" id="e48">
+<h3>48. Shem</h3>
+<p><span class="label">Read:</span> <a href="reading.html#shem-talk">De Goes's talk thread</a>; then <a href="reading.html#shem-guide">the Shem guide</a>: "The model", "Durability", "Harnesses", "Patterns".</p>
+<p><span class="label">Unlocks:</span> state and outbox saved together each turn so a message is never lost or doubled, and steering, interrupting and parking as typed methods (<a href="mapping.html#s3">lost messages</a>, <a href="mapping.html#s4">steering</a>, <a href="mapping.html#s5">stopping</a>).</p>
+</div>
+
+<div class="entry" id="e49">
+<h3>49. Upgrading a running agent</h3>
+<p><span class="label">Read:</span> <a href="reading.html#shem-ticket-13">Shem ticket 13</a>; <a href="reading.html#erlang-release-handling">OTP Release Handling</a>; <a href="reading.html#unison">Unison, The big idea</a>.</p>
+<p><span class="label">Unlocks:</span> three answers to "which version handles this agent now": decode or fail, migrate at a quiet point, or pin old agents to hashed old code (<a href="mapping.html#s7">upgrading an agent while it runs</a>).</p>
+</div>
+</section>
+
+<section id="phase7">
+<h2>Phase 7: What the agent field already tried</h2>
+<p>Multi-agent systems research, then today's frameworks read against it.</p>
+
+<div class="entry" id="e50">
+<h3>50. Contract net and the FIPA envelope</h3>
+<p><span class="label">Read:</span> <a href="reading.html#contract-net">Smith, The Contract Net Protocol</a> (10 pages); <a href="reading.html#fipa-acl">FIPA ACL Message Structure</a> (11 pages).</p>
+<p><span class="label">Unlocks:</span> delegation with eligibility, deadlines and a termination that cascades to subcontracts (<a href="mapping.html#s5">stopping a tree</a>, <a href="mapping.html#p17">kill switch</a>), and conversation ids and reply deadlines in every message (<a href="mapping.html#s2">rooms</a>, <a href="mapping.html#s3">lost messages</a>).</p>
+</div>
+
+<div class="entry" id="e51">
+<h3>51. Platform supervision and blackboards</h3>
+<p><span class="label">Read:</span> <a href="reading.html#fipa-agent-management">FIPA Agent Management</a>, the AMS and agent life cycle sections; <a href="reading.html#nii-blackboard">Nii, Blackboard Systems, Part One</a>.</p>
+<p><span class="label">Unlocks:</span> identity issued at registration and a platform that can suspend or force-quit any agent (<a href="mapping.html#p4">which agent acted</a>, <a href="mapping.html#p17">kill switch</a>), and rooms as blackboards that need a control policy and attributed entries (<a href="mapping.html#s2">rooms</a>, <a href="mapping.html#p12">poisoned memory</a>).</p>
+</div>
+
+<div class="entry" id="e52">
+<h3>52. Commitment, and the critique</h3>
+<p><span class="label">Read:</span> <a href="reading.html#bdi-1995">Rao and Georgeff 1995</a> (8 pages) plus the 1991 paper's commitment strategies section; <a href="reading.html#hewitt-orgs">Hewitt, Perfect Disruption</a> (4 pages); <a href="reading.html#shoham-leyton-brown">Shoham and Leyton-Brown</a>, section 8.3.</p>
+<p><span class="label">Unlocks:</span> choosing whether an agent drops a goal when its principal says so (<a href="mapping.html#p18">going the wrong way</a>, <a href="mapping.html#s4">steering</a>), and typing a message's force so injected text is not an order (<a href="mapping.html#p11">injected instructions</a>).</p>
+</div>
+
+<div class="entry" id="e53">
+<h3>53. A2A and Claude subagents</h3>
+<p><span class="label">Read:</span> <a href="reading.html#a2a">the A2A spec</a>: TaskState, Cancel Task and Idempotency, beside <a href="reading.html#fipa-acts">the FIPA Request protocol</a>; <a href="reading.html#claude-subagents">Claude Agent SDK subagents</a>.</p>
+<p><span class="label">Unlocks:</span> spotting what today's protocols left out: optional idempotency, best-effort cancel that does not cascade, no restart policy (<a href="mapping.html#s3b">duplicates</a>, <a href="mapping.html#s5">stopping</a>, <a href="mapping.html#s6">crashing worker</a>).</p>
+</div>
+
+<div class="entry" id="e54">
+<h3>54. LangGraph, AutoGen, OpenAI</h3>
+<p><span class="label">Read:</span> <a href="reading.html#langgraph-interrupts">LangGraph interrupts</a>; <a href="reading.html#autogen-core">AutoGen Core identity and lifecycle</a>; <a href="reading.html#openai-guardrails">OpenAI guardrails and handoffs</a>.</p>
+<p><span class="label">Unlocks:</span> the at-least-once trap on resume (<a href="mapping.html#s3b">duplicates</a>), a framework rediscovering virtual actors (<a href="mapping.html#p2">idle time</a>), and guardrails that can lose the race with the action (<a href="mapping.html#p11">injected instructions</a>).</p>
+</div>
+
+<div class="entry" id="e55">
+<h3>55. Agent Substrate and MCP</h3>
+<p><span class="label">Read:</span> <a href="reading.html#agent-substrate">NVIDIA's Agent Substrate post</a>; <a href="reading.html#mcp-auth">MCP authorization and Tasks</a>.</p>
+<p><span class="label">Unlocks:</span> the infrastructure view of idle agents (<a href="mapping.html#p1">problem 1</a>, <a href="mapping.html#p2">idle time</a>) and the protocol view of authorization, with what it still lacks (<a href="mapping.html#p5">what an agent may do</a>, <a href="mapping.html#p6">agent versus human</a>).</p>
+</div>
+
+<div class="entry" id="e56">
+<h3>56. Write your own spec</h3>
+<p><span class="label">Read and do:</span> finish <a href="reading.html#tla-book">Specifying Systems</a> Part I, chapters 5 to 7, then write a TLA+ spec of the PM handoff: two standbys, a lease, a fencing token. Let the model checker look for a state where two leads act.</p>
+<p><span class="label">Unlocks:</span> a checked rule that two leads never act at once, which you can hold your real setup to (<a href="mapping.html#s1">always-available PM</a>, <a href="mapping.html#s1b">stale lead</a>).</p>
+</div>
+</section>
+
+<section id="later">
+<h2>Later, when you need them</h2>
+<p>Not evenings of their own; reach for them when a problem calls for one.</p>
+<ul>
+<li>Building monitoring for agents: <a href="reading.html#erlang-in-anger">Erlang in Anger</a> (93 pages).</li>
+<li>Checking whether a worker is alive: <a href="reading.html#failure-detectors">Chandra and Toueg</a> (43 pages); "is the team done?": <a href="reading.html#snapshots">Chandy and Lamport</a> (13 pages).</li>
+<li>Choosing a delegation token: <a href="reading.html#ucan">UCAN</a> and <a href="reading.html#biscuit">Biscuit</a>; binding tokens to keys: <a href="reading.html#dpop-rar">DPoP</a>.</li>
+<li>Choosing a sandbox: <a href="reading.html#wasi">WASI</a>, <a href="reading.html#keykos">KeyKOS</a> (18 pages), <a href="reading.html#sel4">seL4</a> (37 pages).</li>
+<li>Agents that may lie, at scale: <a href="reading.html#pbft">PBFT</a> (14 pages), <a href="reading.html#bft-crdts">Byzantine-tolerant CRDTs</a>.</li>
+<li>Designing agent state boundaries: <a href="reading.html#ddd">Vernon</a>, chapters on aggregates and domain events.</li>
+<li>Engine internals: <a href="reading.html#netherite">Netherite</a> (14 pages), <a href="reading.html#dbos">DBOS</a> (10 pages).</li>
+<li>Agent-to-agent trust: <a href="reading.html#sabater-sierra">Sabater and Sierra</a> (28 pages).</li>
+<li>A second Erlang book: <a href="reading.html#designing-scalability">Designing for Scalability</a> or <a href="reading.html#erlang-otp-in-action">Erlang and OTP in Action</a>.</li>
+<li>One textbook for the whole agent field: <a href="reading.html#wooldridge-imas">Wooldridge, An Introduction to MultiAgent Systems</a>.</li>
+</ul>
+</section>
+
+<footer>Built from the research notes in <code>notes/</code>. actor-models research project, December 2026.</footer>
+</main>
+</body>
+</html>
